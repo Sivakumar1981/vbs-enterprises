@@ -24,6 +24,7 @@ app.use('/api/gallery', require('./routes/gallery'));
 app.use('/api/quotations', require('./routes/quotations'));
 app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/bills', require('./routes/bills'));
+app.use('/api/reports', require('./routes/reports'));
 
 // ── Frontend static files AFTER API routes ──
 const FE = path.join(__dirname, '../frontend');
