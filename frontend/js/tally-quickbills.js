@@ -105,6 +105,10 @@
       '<label style="margin-left:.4rem">Show by</label><select id="qbt-grp"><option value="auto">Auto</option><option value="day">Day-wise</option><option value="month">Month-wise</option></select>' +
       '<label style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="qbt-showp"/> Profit column in lists</label>' +
       '<span class="qbt-lbl" id="qbt-label"></span></div>' +
+      '<div class="qbt-bar" style="background:#fff8e6"><label>🧾 GST / Sales Excel</label><input type="month" id="qbt-gm"/>' +
+      '<button class="btn-g" id="qbt-gst" style="font-size:.82rem;padding:.45rem .9rem">⬇️ Monthly GST Report (Excel)</button>' +
+      '<button class="btn-gh" id="qbt-dw" style="font-size:.82rem;padding:.45rem .9rem">⬇️ Date-wise Excel (From–To above)</button>' +
+      '<span style="font-size:.74rem;color:var(--muted,#8a7552)">Counter bills (Cash+UPI+Card) + Tax invoices, GST split, HSN &amp; rate-wise sheets</span></div>' +
 
       '<div class="qbt-tabs"><button class="qbt-tab on" data-tab="ov">📊 Overview</button><button class="qbt-tab" data-tab="ct">🖨 Counter Bills</button>' +
       '<button class="qbt-tab" data-tab="st">🌐 Site Orders</button><button class="qbt-tab" data-tab="pf">💰 Profit</button></div>' +
@@ -164,6 +168,15 @@
     $('qbt-ost').onchange = function () { F.ost = this.value; shown.o = 100; renderSt(); };
     $('qbt-cmore').onclick = function () { shown.c += 200; renderCt(); };
     $('qbt-omore').onclick = function () { shown.o += 200; renderSt(); };
+    var gm = $('qbt-gm'); if (gm && !gm.value) { var n0 = new Date(); gm.value = n0.getFullYear() + '-' + p2(n0.getMonth() + 1); }
+    $('qbt-gst').onclick = function () { var m = $('qbt-gm').value; if (!m) return say('⚠️', 'Pick a month'); dlXlsx('month=' + m, this); };
+    $('qbt-dw').onclick = function () {
+      var f = $('qbt-from').value, t = $('qbt-to').value, n = new Date();
+      if (!f && !t) { f = n.getFullYear() + '-' + p2(n.getMonth() + 1) + '-01'; t = iso(n); }
+      if (!f) f = t; if (!t) t = iso(new Date());
+      if (f > t) return say('⚠️', '"From" is after "To"');
+      dlXlsx('from=' + f + '&to=' + t, this);
+    };
     $('qbt-ccsv').onclick = csvCounter; $('qbt-ocsv').onclick = csvSite; $('qbt-pcsv').onclick = csvProfit;
   }
 
@@ -524,6 +537,23 @@
       .then(function (r) { return r.json(); })
       .then(function (d) { if (!d.success) throw new Error(d.message || 'Failed'); BILLS = BILLS.filter(function (x) { return x._id !== id; }); render(); say('🗑', 'Bill deleted'); })
       .catch(function (e) { say('❌', e.message); });
+  }
+
+  /* ---------- real .xlsx from the server (GST report / date-wise) ---------- */
+  function dlXlsx(query, btn) {
+    var old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Preparing…';
+    fetch(api() + '/reports/sales.xlsx?' + query, { headers: { Authorization: 'Bearer ' + tok() } })
+      .then(function (r) {
+        if (!r.ok) return r.json().then(function (j) { throw new Error(j.message || 'Failed'); });
+        var cd = r.headers.get('Content-Disposition') || '', m = /filename="([^"]+)"/.exec(cd);
+        return r.blob().then(function (b) { return { b: b, name: m ? m[1] : 'VBS-Sales-GST-Report.xlsx' }; });
+      })
+      .then(function (x) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(x.b); a.download = x.name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); say('✅', 'Excel downloaded');
+      })
+      .catch(function (e) { say('❌', e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = old; });
   }
 
   /* ---------- Excel (CSV) downloads ---------- */
