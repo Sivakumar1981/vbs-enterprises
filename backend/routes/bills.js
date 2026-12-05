@@ -4,6 +4,7 @@ const Bill    = require('../models/Bill');
 const auth    = require('../middleware/auth');
 
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
 
 // Highest bill number used so far for a prefix (phone uses this to stay in sequence)
 router.get('/next-number', auth, async (req, res) => {
@@ -17,7 +18,7 @@ router.get('/next-number', auth, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
 
-// List bills (optional ?from=YYYY-MM-DD&to=YYYY-MM-DD)
+// List bills (optional ?from=YYYY-MM-DD&to=YYYY-MM-DD&limit=N)
 router.get('/', auth, async (req, res) => {
   try {
     const q = {};
@@ -51,6 +52,7 @@ router.post('/', auth, async (req, res) => {
     const bill = await Bill.create({
       clientId: b.clientId, billNo: b.billNo,
       billDate: b.billDate ? new Date(b.billDate) : Date.now(),
+      customerName: clean(b.customerName, 60), customerPhone: clean(b.customerPhone, 20),
       items: b.items.map(i => ({
         productId: i.productId || '', name: i.name, tamilName: i.tamilName || '',
         qty: Number(i.qty), rate: Number(i.rate), amount: Number(i.amount)
