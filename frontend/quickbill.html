@@ -41,7 +41,7 @@ input,select{font-family:inherit;font-size:16px}  /* 16px stops zoom-on-focus */
 .tile.in .qb{display:flex;position:absolute;top:6px;left:6px;min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:#0a9d3f;color:#fff;font-weight:800;align-items:center;justify-content:center;font-size:.95rem;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .tile.in .mn{display:flex;position:absolute;right:6px;top:56px;width:38px;height:38px;border-radius:50%;border:none;background:#d93025;color:#fff;font-size:1.6rem;font-weight:800;align-items:center;justify-content:center;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .tb{min-width:0}
-.main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 10px 190px}
+.main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 10px 270px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 @media(min-width:520px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:800px){.grid{grid-template-columns:repeat(5,1fr)}}
@@ -60,12 +60,21 @@ input,select{font-family:inherit;font-size:16px}  /* 16px stops zoom-on-focus */
 .pay{display:flex;gap:8px;width:100%}
 .pb{flex:1;border:1.5px solid #6b5230;background:#2a1a05;color:#e8c068;border-radius:10px;padding:8px 4px;font-weight:700;font-size:.9rem}
 .pb.on{background:#c8902a;border-color:#e8c068;color:#1a0f00}
+.pb.cu{flex:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-style:dashed}
+.pb.cu.on{background:#0a7d33;border-color:#3ddc84;border-style:solid;color:#fff}
+.cust{display:none;width:100%;gap:8px;flex-wrap:wrap}
+.cust.open{display:flex}
+.cust input{flex:1;min-width:130px;padding:10px 12px;border:1.5px solid #6b5230;border-radius:10px;background:#2a1a05;color:#fff}
+.cust input::placeholder{color:#a8916a}
+.cx{border:none;background:#4a3010;color:#e8c068;border-radius:10px;width:42px;font-weight:800}
+.hint2{width:100%;font-size:.72rem;color:#c9b48a}
+.vcust{margin-top:4px;font-weight:700;color:#0a7d33}
 .dock-info{flex:1;min-width:0;background:none;border:none;color:#fff;text-align:left;padding:2px 4px}
 .dock-info small{display:block;color:#c9b48a;font-size:.78rem}
 .dock-info b{font-size:1.5rem;color:#e8c068}
 .print{background:#0a9d3f;color:#fff;border:none;border-radius:14px;padding:16px 22px;font-size:1.15rem;font-weight:800;letter-spacing:.5px;min-width:140px}
 .print:disabled{background:#555;color:#999}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:82%;background:#fff8f0;border-radius:18px 18px 0 0;z-index:20;transform:translateY(105%);transition:transform .22s ease;display:flex;flex-direction:column;padding-bottom:140px;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:82%;background:#fff8f0;border-radius:18px 18px 0 0;z-index:20;transform:translateY(105%);transition:transform .22s ease;display:flex;flex-direction:column;padding-bottom:230px;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
 .sheet.open{transform:none}
 .sh-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 6px;font-weight:800}
 .lines{overflow-y:auto;padding:0 12px;flex:1;-webkit-overflow-scrolling:touch}
@@ -161,6 +170,13 @@ input,select{font-family:inherit;font-size:16px}  /* 16px stops zoom-on-focus */
     <button class="pb on" data-pay="cash">💵 Cash</button>
     <button class="pb" data-pay="upi">📱 UPI</button>
     <button class="pb" data-pay="card">💳 Card</button>
+    <button class="pb cu" id="custBtn">👤 Customer</button>
+  </div>
+  <div class="cust" id="cust">
+    <input id="custName" maxlength="40" placeholder="Customer name (optional)" autocomplete="off"/>
+    <input id="custPhone" type="tel" inputmode="tel" maxlength="15" placeholder="Phone (optional)" autocomplete="off"/>
+    <button class="cx" id="custClear" title="Clear">✕</button>
+    <div class="hint2">Printed on the bill only when filled in</div>
   </div>
   <button class="dock-info" id="dockInfo"><small id="sumCount">No items</small><b id="sumTotal">₹0.00</b></button>
   <button class="print" id="printBtn" disabled>🖨 PRINT</button>
@@ -225,6 +241,6 @@ input,select{font-family:inherit;font-size:16px}  /* 16px stops zoom-on-focus */
 </div></div>
 
 <div id="toast"></div>
-<script src="js/quickbill.js?v=5"></script>
+<script src="js/quickbill.js?v=6"></script>
 </body>
 </html>
