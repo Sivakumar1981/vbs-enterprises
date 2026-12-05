@@ -202,10 +202,17 @@
     updateBadges();
   }
   function setPay(p) { payType = p; document.querySelectorAll('#pay [data-pay]').forEach(function (b) { b.classList.toggle('on', b.dataset.pay === p); }); }
-  function clearCart() { cart = []; $('finalTotal').value = ''; setPay('cash'); renderCart(); }
+  function clearCart() { cart = []; $('finalTotal').value = ''; $('custName').value = ''; $('custPhone').value = ''; $('cust').classList.remove('open'); custState(); setPay('cash'); renderCart(); }
 
   /* Build the bill object (rupees, 2 decimals) */
   function nextNo() { return (parseInt(lsGet('qb_seq', '0'), 10) || 0) + 1; }
+  function cleanName(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+  function cleanPhone(v) { return String(v || '').replace(/[^0-9+\- ]/g, '').trim().slice(0, 15); }
+  function custState() {                 // highlight the 👤 button when a name/number has been typed
+    var has = !!(cleanName($('custName').value) || cleanPhone($('custPhone').value));
+    $('custBtn').classList.toggle('on', has);
+    $('custBtn').textContent = has ? '👤 ' + (cleanName($('custName').value) || cleanPhone($('custPhone').value)).slice(0, 12) + ' ✔' : '👤 Customer';
+  }
   function makeBill() {
     var b = computeBill(cart, $('finalTotal').value, S.gst);
     var no = nextNo();
@@ -217,6 +224,7 @@
         return { productId: x.l.pid || '', name: x.l.en, tamilName: x.l.ta || '', qty: Number(x.l.qty), rate: Number(x.l.rate), amount: x.amt / 100 };
       }),
       paymentType: payType,
+      customerName: cleanName($('custName').value), customerPhone: cleanPhone($('custPhone').value),
       itemsTotal: b.sum / 100, adjustment: b.adj / 100, gstRate: S.gst,
       taxable: b.taxable / 100, cgst: b.cgst / 100, sgst: b.sgst / 100, total: b.total / 100,
       _no: no
@@ -323,6 +331,11 @@
     rule();
     ln(lr('Bill: ' + b.billNo, dateStr(d) + ' ' + timeStr(d)));
     if (b.paymentType) ln('Bill Type : ' + (PAY[b.paymentType] || String(b.paymentType).toUpperCase()));
+    if (b.customerName) {
+      var cl = 'Customer: ' + b.customerName;
+      if (isAscii(cl)) wrapAscii(cl, cols).forEach(function (l) { ln(l); }); else picture(textStrip(cl, W, 'left'));
+    }
+    if (b.customerPhone) ln('Ph: ' + b.customerPhone);
     if (reprint) center('*** DUPLICATE COPY ***');
     rule();
 
@@ -635,7 +648,7 @@
       '<br>Today: <b>' + cnt + ' bills · ₹' + fmtR(sum.all) + '</b><br>Cash ₹' + fmtR(sum.cash) + ' · UPI ₹' + fmtR(sum.upi) + ' · Card ₹' + fmtR(sum.card);
     $('rcList').innerHTML = list.length ? list.slice(0, 150).map(function (b, i) {
       var d = new Date(b.billDate);
-      return '<div class="rc"><div class="rc-l" data-view="' + i + '"><b>' + esc(b.billNo) + '</b> <span class="tag">' + esc(PAY[b.paymentType] || 'CASH') + '</span><div class="hint">' + dateStr(d) + ' ' + timeStr(d) + ' · ' + b.items.length + ' items · tap to view</div></div>' +
+      return '<div class="rc"><div class="rc-l" data-view="' + i + '"><b>' + esc(b.billNo) + '</b> <span class="tag">' + esc(PAY[b.paymentType] || 'CASH') + '</span><div class="hint">' + dateStr(d) + ' ' + timeStr(d) + ' · ' + b.items.length + ' items' + (b.customerName ? ' · 👤 ' + esc(b.customerName) : '') + ' · tap to view</div></div>' +
         '<div class="rc-r"><b>₹' + fmtR(b.total) + '</b><span class="rcb"><button class="mini grn" data-view="' + i + '">👁 View</button><button class="mini" data-re="' + i + '">Reprint</button><button class="mini red" data-del="' + i + '">🗑 Delete</button></span></div></div>';
     }).join('') : '<div class="empty">No bills yet</div>';
   }
@@ -655,6 +668,7 @@
   function billText(b) {
     var d = new Date(b.billDate), half = b.gstRate / 2, L = [];
     L.push(b.billNo + '  ' + dateStr(d) + ' ' + timeStr(d) + '  ' + (PAY[b.paymentType] || 'CASH'));
+    if (b.customerName || b.customerPhone) L.push('Customer: ' + (b.customerName || '') + (b.customerPhone ? '  Ph: ' + b.customerPhone : ''));
     b.items.forEach(function (i, n) { L.push((n + 1) + '. ' + (i.name || '') + (i.tamilName ? ' (' + i.tamilName + ')' : '') + '  ' + fmtQty(i.qty) + ' x ' + fmtR(i.rate) + ' = ' + fmtR(i.amount)); });
     if (b.adjustment) L.push((b.adjustment < 0 ? 'Discount -' : 'Round off +') + fmtR(Math.abs(b.adjustment)));
     L.push('Taxable ' + fmtR(b.taxable) + ' | CGST ' + half + '% ' + fmtR(b.cgst) + ' | SGST ' + half + '% ' + fmtR(b.sgst));
@@ -671,7 +685,8 @@
     }).join('');
     $('vwBody').innerHTML =
       '<div class="vh"><b style="font-size:1.15rem">' + esc(b.billNo) + '</b> <span class="tag">' + esc(PAY[b.paymentType] || 'CASH') + '</span>' +
-      '<div class="hint">' + dateStr(d) + ' · ' + timeStr(d) + '</div></div>' +
+      '<div class="hint">' + dateStr(d) + ' · ' + timeStr(d) + '</div>' +
+      (b.customerName || b.customerPhone ? '<div class="vcust">👤 ' + esc(b.customerName || '') + (b.customerPhone ? ' · 📞 ' + esc(b.customerPhone) : '') + '</div>' : '') + '</div>' +
       '<table class="vt">' + rows + '</table>' +
       '<div class="vs"><div><span>Items / Qty</span><span>' + b.items.length + ' / ' + fmtQty(qty) + '</span></div>' +
       (b.adjustment ? '<div><span>' + (b.adjustment < 0 ? 'Discount' : 'Round off') + '</span><span>' + (b.adjustment < 0 ? '−' : '+') + '₹' + fmtR(Math.abs(b.adjustment)) + '</span></div>' : '') +
@@ -783,6 +798,9 @@
     });
     document.querySelectorAll('.modal').forEach(function (m) { m.addEventListener('click', function (e) { if (e.target === m && m.id !== 'lg') closeModal(m.id); }); });   // tap outside = close
     document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = function () { closeModal(b.dataset.close); }; });
+    $('custBtn').onclick = function () { $('cust').classList.toggle('open'); if ($('cust').classList.contains('open')) setTimeout(function () { $('custName').focus(); }, 80); };
+    $('custName').addEventListener('input', custState); $('custPhone').addEventListener('input', custState);
+    $('custClear').onclick = function () { $('custName').value = ''; $('custPhone').value = ''; custState(); };
     $('vwCopy').onclick = copyBill;
     $('vwReprint').onclick = function () { var b = hist[viewIdx]; if (b) { closeModal('vw'); closeModal('rc'); showPreview(b, true); } };
     $('vwDel').onclick = function () { var i = viewIdx; closeModal('vw'); deleteBill(i); };
