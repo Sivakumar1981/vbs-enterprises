@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>VBS Billing Software — PC Version</title>
+<title>VBS Admin Panel</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
 <style>
 :root{--gold:#c9963a;--gold-l:#e8c068;--deep:#1a0f00;--cream:#fdf6ec;--warm:#f5e6cc;--text:#2d1a00;--muted:#8a7060;--card:#fff8f0;--border:#e8d5b8;--sh:0 4px 20px rgba(26,15,0,.10);--sh-lg:0 12px 48px rgba(26,15,0,.18)}
@@ -217,43 +217,6 @@ tr:hover td{background:var(--warm)}
 .inv-ship-same input{width:auto;accent-color:var(--gold)}
 .qi-tbl input.qi-hsn{width:80px}
 .qi-tbl input.qi-gst{width:70px}
-
-/* ── PC BILLING WORKSPACE (PC page only; mobile admin.html remains unchanged) ── */
-@media (min-width: 769px) {
-  body { min-width: 1024px; }
-  .sidebar { width: 252px; }
-  .sb-top { padding: 1.35rem 1.15rem; gap: .8rem; }
-  .sb-top img { height: 52px; }
-  .sb-top-text h2 { font-size: 1.15rem; }
-  .sn { padding: .82rem 1.35rem; font-size: .9rem; }
-  .topbar { padding: 1rem 2rem; }
-  .topbar h3 { font-size: 1.45rem; }
-  .tab-content { padding: 1.75rem 2rem 2.5rem; }
-  .fc, .tc { border-radius: 14px; }
-  #tab-invoice .fc { padding: 1.75rem; }
-  #tab-invoice .fgrid { grid-template-columns: repeat(2, minmax(220px, 1fr)); column-gap: 1.25rem; row-gap: 1rem; }
-  #tab-invoice .qi-tbl { min-width: 1050px; }
-  #tab-invoice .qi-tbl th, #tab-invoice .qi-tbl td { padding: .6rem .55rem; }
-  #tab-invoice .qi-tbl input, #tab-invoice .qi-tbl select { min-height: 40px; }
-  #tab-invoice .qi-tbl input.qi-particulars { min-width: 240px; }
-  #tab-invoice .qi-tbl input.qi-qty, #tab-invoice .qi-tbl input.qi-rate { width: 100px; }
-  #tab-invoice .qi-add { width: auto; min-width: 190px; }
-  #tab-invoice .q-actions { position: sticky; bottom: 0; z-index: 5; padding: .85rem; background: rgba(255,248,240,.96); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 -5px 18px rgba(26,15,0,.07); }
-  #invoice-preview-wrap { padding: 1rem; background: #e9dfd0; border-radius: 12px; }
-  #invoice-preview { width: 794px; max-width: none; }
-  #tab-invoice .tc { margin-top: 1.75rem; }
-  .stats { grid-template-columns: repeat(4, minmax(150px, 1fr)); }
-  .tw { overflow-x: auto; }
-  .tc-top { padding: 1.1rem 1.4rem; }
-  th { padding: .95rem 1.1rem; }
-  td { padding: .9rem 1.1rem; }
-}
-@media (min-width: 1400px) {
-  .sidebar { width: 270px; }
-  .tab-content { padding-left: 2.5rem; padding-right: 2.5rem; }
-  #tab-invoice .fc { padding: 2rem; }
-}
-
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -304,7 +267,7 @@ tr:hover td{background:var(--warm)}
   </aside>
 
   <!-- MAIN -->
-  <div class="admin-main pc-billing-app">
+  <div class="admin-main">
     <div class="topbar">
       <button class="ham-admin" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
       <h3 id="tb-title">Dashboard</h3>
