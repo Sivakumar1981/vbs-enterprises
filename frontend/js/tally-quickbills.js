@@ -10,7 +10,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var BILLS = [], PRODS = {}, PPRAW = {}, IDX = {}, PPVER = 1, fetchedAt = 0, charts = {};
+  var BILLS = [], INV = [], PRODS = {}, PPRAW = {}, IDX = {}, PPVER = 1, fetchedAt = 0, charts = {};
   var tab = 'ov', D = null;
   var F = { q: '', pay: '', oq: '', ost: '', profit: false };
   var shown = { c: 100, o: 100 };
@@ -98,17 +98,15 @@
     el.innerHTML =
       '<div class="qbt-head"><div><h3>📊 Sales &amp; Profit – Counter Bills + Site Orders</h3><p>Counter (printer) bills come from the common database – every phone &amp; device</p></div>' +
       '<div class="qbt-tools"><button class="btn-gh" id="qbt-refresh" style="font-size:.82rem;padding:.45rem .9rem">🔄 Refresh</button>' +
-      '<button class="btn-gh" id="qbt-pp" style="font-size:.82rem;padding:.45rem .9rem">💰 Purchase prices</button></div></div>' +
+      '<button class="btn-gh" id="qbt-pp" style="font-size:.82rem;padding:.45rem .9rem">💰 Purchase prices</button>' +
+      '<button class="btn-g" id="qbt-xl" style="font-size:.82rem;padding:.45rem .9rem">⬇️ Excel – GST &amp; Sales Report</button>' +
+      '<button class="btn-g" id="qbt-pr" style="font-size:.82rem;padding:.45rem .9rem">🖨 Monthly Invoice Report (PDF)</button></div></div>' +
 
       '<div class="qbt-bar"><label>📅 From</label><input type="date" id="qbt-from"/><label>To</label><input type="date" id="qbt-to"/>' +
-      '<button class="qbt-q" data-q="today">Today</button><button class="qbt-q" data-q="yest">Yesterday</button><button class="qbt-q" data-q="7">Last 7 days</button><button class="qbt-q" data-q="month">This month</button><button class="qbt-q" data-q="clear">✕ Clear</button>' +
+      '<button class="qbt-q" data-q="today">Today</button><button class="qbt-q" data-q="yest">Yesterday</button><button class="qbt-q" data-q="7">Last 7 days</button><button class="qbt-q" data-q="month">This month</button><button class="qbt-q" data-q="lastm">Last month</button><button class="qbt-q" data-q="clear">✕ Clear</button>' +
       '<label style="margin-left:.4rem">Show by</label><select id="qbt-grp"><option value="auto">Auto</option><option value="day">Day-wise</option><option value="month">Month-wise</option></select>' +
       '<label style="display:flex;gap:.3rem;align-items:center"><input type="checkbox" id="qbt-showp"/> Profit column in lists</label>' +
       '<span class="qbt-lbl" id="qbt-label"></span></div>' +
-      '<div class="qbt-bar" style="background:#fff8e6"><label>🧾 GST / Sales Excel</label><input type="month" id="qbt-gm"/>' +
-      '<button class="btn-g" id="qbt-gst" style="font-size:.82rem;padding:.45rem .9rem">⬇️ Monthly GST Report (Excel)</button>' +
-      '<button class="btn-gh" id="qbt-dw" style="font-size:.82rem;padding:.45rem .9rem">⬇️ Date-wise Excel (From–To above)</button>' +
-      '<span style="font-size:.74rem;color:var(--muted,#8a7552)">Counter bills (Cash+UPI+Card) + Tax invoices, GST split, HSN &amp; rate-wise sheets</span></div>' +
 
       '<div class="qbt-tabs"><button class="qbt-tab on" data-tab="ov">📊 Overview</button><button class="qbt-tab" data-tab="ct">🖨 Counter Bills</button>' +
       '<button class="qbt-tab" data-tab="st">🌐 Site Orders</button><button class="qbt-tab" data-tab="pf">💰 Profit</button></div>' +
@@ -125,7 +123,7 @@
       '<div class="qbt-box"><h4>Top items (counter)</h4><div class="qbt-cv"><canvas id="qbt-c-top"></canvas></div></div>' +
       '<div class="qbt-box"><h4>Busy hours</h4><div class="qbt-cv"><canvas id="qbt-c-hr"></canvas></div></div></div>' +
       '<div class="qbt-box" style="padding:0"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;padding:.9rem 1rem;border-bottom:1.5px solid var(--border,#e6d6b8)"><h4 style="margin:0">🖨 Counter bills – every bill</h4>' +
-      '<div class="qbt-tools"><input id="qbt-cq" placeholder="Search bill no / item…" style="width:180px"/><select id="qbt-cpay"><option value="">All payments</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select>' +
+      '<div class="qbt-tools"><input id="qbt-cq" placeholder="Search bill no / item / customer / phone…" style="width:180px"/><select id="qbt-cpay"><option value="">All payments</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select>' +
       '<button class="btn-gh" id="qbt-ccsv" style="font-size:.8rem;padding:.4rem .8rem">⬇️ Excel</button></div></div>' +
       '<div class="qbt-wrap"><table><thead id="qbt-ct-h"></thead><tbody id="qbt-ct-b"></tbody><tfoot id="qbt-ct-f"></tfoot></table></div>' +
       '<div style="text-align:center;padding:.7rem"><button class="btn-gh" id="qbt-cmore" style="display:none">Show more</button></div></div></div>' +
@@ -153,7 +151,7 @@
 
   function wire() {
     $('qbt-refresh').onclick = function () { loadData(true).then(render); };
-    $('qbt-pp').onclick = openPP;
+    $('qbt-pp').onclick = openPP; $('qbt-xl').onclick = downloadXlsx; $('qbt-pr').onclick = openPrint;
     $('qb-tally').addEventListener('click', function (e) {
       var q = e.target.closest('[data-q]'); if (q) return quick(q.dataset.q);
       var t = e.target.closest('[data-tab]'); if (t) return setTab(t.dataset.tab);
@@ -168,15 +166,6 @@
     $('qbt-ost').onchange = function () { F.ost = this.value; shown.o = 100; renderSt(); };
     $('qbt-cmore').onclick = function () { shown.c += 200; renderCt(); };
     $('qbt-omore').onclick = function () { shown.o += 200; renderSt(); };
-    var gm = $('qbt-gm'); if (gm && !gm.value) { var n0 = new Date(); gm.value = n0.getFullYear() + '-' + p2(n0.getMonth() + 1); }
-    $('qbt-gst').onclick = function () { var m = $('qbt-gm').value; if (!m) return say('⚠️', 'Pick a month'); dlXlsx('month=' + m, this); };
-    $('qbt-dw').onclick = function () {
-      var f = $('qbt-from').value, t = $('qbt-to').value, n = new Date();
-      if (!f && !t) { f = n.getFullYear() + '-' + p2(n.getMonth() + 1) + '-01'; t = iso(n); }
-      if (!f) f = t; if (!t) t = iso(new Date());
-      if (f > t) return say('⚠️', '"From" is after "To"');
-      dlXlsx('from=' + f + '&to=' + t, this);
-    };
     $('qbt-ccsv').onclick = csvCounter; $('qbt-ocsv').onclick = csvSite; $('qbt-pcsv').onclick = csvProfit;
   }
 
@@ -186,6 +175,8 @@
     var p = [];
     if (force || !BILLS.length || Date.now() - fetchedAt > 15000)
       p.push(get('/bills?limit=5000').then(function (d) { if (d.success) { BILLS = d.bills; fetchedAt = Date.now(); } }).catch(function () {}));
+    if (force || !INV.length || Date.now() - fetchedAt > 15000)
+      p.push(get('/invoices').then(function (d) { if (d.success) INV = d.invoices; }).catch(function () {}));
     if (force || !Object.keys(PRODS).length)
       p.push(fetch(api() + '/products').then(function (r) { return r.json(); }).then(function (d) {
         if (d.success) { PRODS = {}; d.products.forEach(function (x) { PRODS[x._id] = { id: x._id, name: x.name, price: x.price, cat: x.category }; }); }
@@ -300,6 +291,7 @@
     else if (k === 'yest') { a = b = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); }
     else if (k === '7') { a = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 6); b = n; }
     else if (k === 'month') { a = new Date(n.getFullYear(), n.getMonth(), 1); b = n; }
+    else if (k === 'lastm') { a = new Date(n.getFullYear(), n.getMonth() - 1, 1); b = new Date(n.getFullYear(), n.getMonth(), 0); }
     $('qbt-from').value = a ? iso(a) : ''; $('qbt-to').value = b ? iso(b) : '';
     render();
   }
@@ -427,7 +419,7 @@
     return D.bills.filter(function (b) {
       if (F.pay && pay(b) !== F.pay) return false;
       if (!F.q) return true;
-      return norm(b.billNo + ' ' + b.items.map(function (i) { return i.name + ' ' + (i.tamilName || ''); }).join(' ')).indexOf(F.q) >= 0;
+      return norm(b.billNo + ' ' + (b.customerName || '') + ' ' + (b.customerPhone || '') + ' ' + b.items.map(function (i) { return i.name + ' ' + (i.tamilName || ''); }).join(' ')).indexOf(F.q) >= 0;
     });
   }
   function renderCt() {
@@ -445,7 +437,7 @@
       var d = new Date(b.billDate), c = calcBill(b);
       var it = b.items.map(function (i) { return esc(i.name) + (i.tamilName ? ' <small>(' + esc(i.tamilName) + ')</small>' : '') + ' × ' + r2(i.qty) + ' = ' + rs(i.amount); }).join('<br>');
       return '<tr><td><b>' + esc(b.billNo) + '</b></td><td style="white-space:nowrap">' + d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + '<br><small class="m">' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + '</small></td>' +
-        '<td class="it">' + it + (b.adjustment ? '<br><small>' + (b.adjustment < 0 ? 'Discount ' : 'Round-off +') + rs(Math.abs(b.adjustment)) + '</small>' : '') + '</td>' +
+        '<td class="it">' + (b.customerName || b.customerPhone ? '<div style="font-weight:700;color:#0a7d33">👤 ' + esc(b.customerName || '') + (b.customerPhone ? ' · 📞 ' + esc(b.customerPhone) : '') + '</div>' : '') + it + (b.adjustment ? '<br><small>' + (b.adjustment < 0 ? 'Discount ' : 'Round-off +') + rs(Math.abs(b.adjustment)) + '</small>' : '') + '</td>' +
         '<td><span class="pt ' + pay(b) + '">' + (PAY[pay(b)] || pay(b)) + '</span></td><td class="r">' + rs(b.taxable) + '</td><td class="r">' + rs(b.cgst) + '</td><td class="r">' + rs(b.sgst) + '</td><td class="r"><b>' + rs(b.total) + '</b></td>' +
         (pf ? '<td class="r">' + (c.miss === b.items.length ? '<span class="na">—</span>' : pcell(c.profit, c.miss)) + '</td>' : '') +
         '<td><button class="dl" data-del="' + esc(b._id) + '" title="Delete bill">🗑</button></td></tr>';
@@ -527,6 +519,7 @@
     $('qbt-label').textContent = '📅 ' + R.label + (R.custom ? '' : '  (Year/Month above)');
     shown.c = 100; shown.o = 100;
     renderOv(); renderCt(); renderSt(); renderPf(); drawCharts();
+    if (lastM !== null) { try { drawMonthly(lastM); } catch (e) { console.error(e); } }
   }
 
   /* ---------- delete a counter bill ---------- */
@@ -539,23 +532,6 @@
       .catch(function (e) { say('❌', e.message); });
   }
 
-  /* ---------- real .xlsx from the server (GST report / date-wise) ---------- */
-  function dlXlsx(query, btn) {
-    var old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Preparing…';
-    fetch(api() + '/reports/sales.xlsx?' + query, { headers: { Authorization: 'Bearer ' + tok() } })
-      .then(function (r) {
-        if (!r.ok) return r.json().then(function (j) { throw new Error(j.message || 'Failed'); });
-        var cd = r.headers.get('Content-Disposition') || '', m = /filename="([^"]+)"/.exec(cd);
-        return r.blob().then(function (b) { return { b: b, name: m ? m[1] : 'VBS-Sales-GST-Report.xlsx' }; });
-      })
-      .then(function (x) {
-        var a = document.createElement('a'); a.href = URL.createObjectURL(x.b); a.download = x.name;
-        document.body.appendChild(a); a.click(); document.body.removeChild(a); say('✅', 'Excel downloaded');
-      })
-      .catch(function (e) { say('❌', e.message); })
-      .then(function () { btn.disabled = false; btn.textContent = old; });
-  }
-
   /* ---------- Excel (CSV) downloads ---------- */
   function csv(name, rows) {
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
@@ -566,8 +542,8 @@
   function stamp() { return D.R.custom ? ($('qbt-from').value || 'start') + '_to_' + ($('qbt-to').value || 'today') : D.R.label.replace(/\s+/g, '-'); }
   function csvCounter() {
     var l = filteredBills(); if (!l.length) return say('⚠️', 'No bills to download');
-    var rows = [['Bill No', 'Date', 'Time', 'Payment', 'Items', 'Qty', 'Discount/Round-off', 'Taxable', 'CGST', 'SGST', 'Total', 'Profit']];
-    l.forEach(function (b) { var d = new Date(b.billDate), c = calcBill(b); rows.push([b.billNo, d.toLocaleDateString('en-IN'), d.toLocaleTimeString('en-IN'), PAY[pay(b)] || pay(b), b.items.map(function (i) { return i.name + ' x' + i.qty + ' @' + i.rate; }).join('; '), r2(items(b)), b.adjustment || 0, b.taxable, b.cgst, b.sgst, b.total, c.miss === b.items.length ? '' : r2(c.profit)]); });
+    var rows = [['Bill No', 'Date', 'Time', 'Customer', 'Phone', 'Payment', 'Items', 'Qty', 'Discount/Round-off', 'Taxable', 'CGST', 'SGST', 'Total', 'Profit']];
+    l.forEach(function (b) { var d = new Date(b.billDate), c = calcBill(b); rows.push([b.billNo, d.toLocaleDateString('en-IN'), d.toLocaleTimeString('en-IN'), b.customerName || '', b.customerPhone || '', PAY[pay(b)] || pay(b), b.items.map(function (i) { return i.name + ' x' + i.qty + ' @' + i.rate; }).join('; '), r2(items(b)), b.adjustment || 0, b.taxable, b.cgst, b.sgst, b.total, c.miss === b.items.length ? '' : r2(c.profit)]); });
     csv('counter-bills-' + stamp(), rows);
   }
   function csvSite() {
@@ -627,6 +603,207 @@
     ysel.onchange = function () { st.y = parseInt(ysel.value, 10); loadPrices(false).then(draw); };
     ov.querySelector('#qpp-q').oninput = function () { st.q = norm(this.value); draw(); };
     draw();
+  }
+
+  /* ============================================================
+     ORIGINAL "Monthly Revenue Chart": now shows Site Orders + Quick Bills (stacked)
+     ============================================================ */
+  var lastM = null;
+  function billMonths(year) {
+    var m = {};
+    BILLS.forEach(function (b) { var d = new Date(b.billDate); if (d.getFullYear() !== year) return; var k = d.getMonth(); if (!m[k]) m[k] = { n: 0, rev: 0 }; m[k].n++; m[k].rev += Number(b.total) || 0; });
+    return m;
+  }
+  function drawMonthly(mMap) {
+    var canvas = $('monthly-chart'); if (!canvas) return;
+    var ctx = canvas.getContext('2d'); if (!ctx) return;
+    var yr = parseInt(($('tally-year') || {}).value, 10) || new Date().getFullYear();
+    var cb = billMonths(yr), sm = mMap || {};
+    var keys = Object.keys(sm).concat(Object.keys(cb).filter(function (k) { return !(k in sm); })).sort(function (a, b) { return a - b; });
+    try { var h3 = canvas.closest('.tc').querySelector('h3'); if (h3) h3.textContent = '📊 Monthly Revenue Chart – Site Orders + Quick Bills'; } catch (e) {}
+    var dpr = window.devicePixelRatio || 1, W = canvas.parentElement.clientWidth - 40, H = 240;
+    canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, W, H);
+    if (!keys.length) { ctx.fillStyle = '#8a7060'; ctx.font = '12px DM Sans,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('No data', W / 2, H / 2); return; }
+    function site(k) { return sm[k] ? Number(sm[k].rev) || 0 : 0; }
+    function cnt(k) { return cb[k] ? cb[k].rev : 0; }
+    var maxRev = Math.max.apply(null, keys.map(function (k) { return site(k) + cnt(k); })) || 1;
+    var pad = { top: 34, right: 20, bottom: 56, left: 70 }, cW = W - pad.left - pad.right, cH = H - pad.top - pad.bottom;
+    var barW = Math.min(56, cW / keys.length - 10);
+    function rr(x, y, w, h, r) { if (h <= 0) return; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); } else ctx.fillRect(x, y, w, h); }
+    // legend
+    ctx.font = '11px DM Sans,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c8902a'; ctx.fillRect(pad.left, 8, 12, 12); ctx.fillStyle = '#2d1a00'; ctx.fillText('Site orders', pad.left + 18, 14);
+    ctx.fillStyle = '#0a9d3f'; ctx.fillRect(pad.left + 100, 8, 12, 12); ctx.fillStyle = '#2d1a00'; ctx.fillText('Quick Bills (counter)', pad.left + 118, 14);
+    ctx.textBaseline = 'alphabetic';
+    // gridlines
+    ctx.strokeStyle = '#e8d5b8'; ctx.lineWidth = 1;
+    for (var i = 0; i <= 4; i++) {
+      var y = pad.top + cH - (cH / 4) * i;
+      ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+      ctx.fillStyle = '#8a7060'; ctx.font = '10px DM Sans,sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText('₹' + Math.round(maxRev / 4 * i).toLocaleString('en-IN'), pad.left - 6, y + 4);
+    }
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    keys.forEach(function (k, idx) {
+      var s = site(k), c = cnt(k), hs = s / maxRev * cH, hc = c / maxRev * cH;
+      var x = pad.left + (cW / keys.length) * idx + (cW / keys.length - barW) / 2, yb = pad.top + cH;
+      var g1 = ctx.createLinearGradient(0, yb - hs, 0, yb); g1.addColorStop(0, '#e8c068'); g1.addColorStop(1, '#c8902a');
+      ctx.fillStyle = g1; rr(x, yb - hs, barW, hs, c > 0 ? [0, 0, 0, 0] : [4, 4, 0, 0]);
+      var g2 = ctx.createLinearGradient(0, yb - hs - hc, 0, yb - hs); g2.addColorStop(0, '#3ddc84'); g2.addColorStop(1, '#0a9d3f');
+      ctx.fillStyle = g2; rr(x, yb - hs - hc, barW, hc, [4, 4, 0, 0]);
+      ctx.fillStyle = '#2d1a00'; ctx.font = 'bold 10px DM Sans,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('₹' + ((s + c) / 1000).toFixed(1) + 'k', x + barW / 2, yb - hs - hc - 5);
+      ctx.font = '11px DM Sans,sans-serif'; ctx.fillText(months[parseInt(k, 10)], x + barW / 2, yb + 15);
+      ctx.fillStyle = '#8a7060'; ctx.font = '9px DM Sans,sans-serif';
+      var no = sm[k] ? sm[k].orders : 0, nb = cb[k] ? cb[k].n : 0;
+      ctx.fillText(no + (no === 1 ? ' order' : ' orders'), x + barW / 2, yb + 27);
+      ctx.fillText(nb + (nb === 1 ? ' bill' : ' bills'), x + barW / 2, yb + 38);
+    });
+  }
+  window.drawBarChart = function (mMap) { lastM = mMap; drawMonthly(mMap); };
+
+  /* ============================================================
+     GST + SALES REPORTS  (Excel workbook  &  printable invoice-style report)
+     ============================================================ */
+  var SHOPINFO = { name: 'VBS ENTERPRISES', tag: '(Marachekku Oil)', addr: '108/7C, 5th Cross Street, Rajiv Nagar, Pallikuppam, Vanagaram, Chennai – 600077',
+    phone: 'Phone: +91 98400 42290 | +91 98403 57267 | 044-46439408', mail: 'Email: vbsenterprises7@gmail.com | Web: vbs-enterprises-92sz.onrender.com',
+    gstin: '33FCHPS4318R1ZW', fssai: '22426477000262', msme: 'UDYAM-TN-24-0183360' };
+  function dmy(d) { d = new Date(d); return p2(d.getDate()) + '-' + p2(d.getMonth() + 1) + '-' + d.getFullYear(); }
+  function hm(d) { d = new Date(d); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+
+  function reportData() {
+    var R = D.R, asc = function (f) { return function (a, b) { return new Date(a[f]) - new Date(b[f]); }; };
+    var bills = D.bills.slice().sort(asc('billDate'));
+    var invs = INV.filter(function (v) { return v.status !== 'cancelled' && inR(v.invoiceDate, R); }).sort(asc('invoiceDate'));
+    var orders = D.orders.slice().sort(asc('createdAt'));
+    var q = { n: bills.length, tx: 0, cg: 0, sg: 0, total: 0, cash: 0, upi: 0, card: 0 };
+    var days = {}, all = {};
+    function day(k) { return days[k] || (days[k] = { n: 0, cash: 0, upi: 0, card: 0, total: 0, tx: 0, cg: 0, sg: 0 }); }
+    function al(k) { return all[k] || (all[k] = { qb: 0, iv: 0, od: 0 }); }
+    bills.forEach(function (b) {
+      q.tx += b.taxable; q.cg += b.cgst; q.sg += b.sgst; q.total += b.total; q[pay(b)] += b.total;
+      var r = day(iso(new Date(b.billDate))); r.n++; r[pay(b)] += b.total; r.total += b.total; r.tx += b.taxable; r.cg += b.cgst; r.sg += b.sgst;
+      al(iso(new Date(b.billDate))).qb += b.total;
+    });
+    var v = { n: invs.length, tx: 0, cg: 0, sg: 0, ig: 0, rd: 0, total: 0 };
+    invs.forEach(function (i) { v.tx += i.subTotal || 0; v.cg += i.totalCgst || 0; v.sg += i.totalSgst || 0; v.ig += i.totalIgst || 0; v.rd += i.rounding || 0; v.total += i.grandTotal || 0; al(iso(new Date(i.invoiceDate))).iv += i.grandTotal || 0; });
+    var o = { n: orders.length, total: 0 };
+    orders.forEach(function (x) { o.total += Number(x.totalAmount) || 0; al(iso(new Date(x.createdAt))).od += Number(x.totalAmount) || 0; });
+    [q, v, o].forEach(function (z) { Object.keys(z).forEach(function (k) { if (k !== 'n') z[k] = r2(z[k]); }); });
+    Object.keys(days).forEach(function (k) { Object.keys(days[k]).forEach(function (f) { if (f !== 'n') days[k][f] = r2(days[k][f]); }); });
+    return { R: R, bills: bills, invs: invs, orders: orders, q: q, v: v, o: o, days: days, all: all, dayKeys: Object.keys(days).sort(), allKeys: Object.keys(all).sort(),
+      gst: { tx: r2(q.tx + v.tx), cg: r2(q.cg + v.cg), sg: r2(q.sg + v.sg), ig: r2(v.ig), total: r2(q.total + v.total) } };
+  }
+  function custOf(b) { return (b.customerName || 'Cash Sale') + (b.customerPhone ? ' (' + b.customerPhone + ')' : ''); }
+
+  /* ---- Excel (.xlsx) ---- */
+  function loadXlsx() {
+    return new Promise(function (res, rej) {
+      if (window.XLSX) return res();
+      var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = res; s.onerror = function () { rej(new Error('Excel library did not load – check internet')); }; document.head.appendChild(s);
+    });
+  }
+  function addSheet(wb, name, aoa, widths, intCols) {
+    var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = widths.map(function (w) { return { wch: w }; });
+    Object.keys(ws).forEach(function (a) { if (a[0] === '!') return; var c = ws[a]; if (c.t === 'n') c.z = (intCols || []).indexOf(a.replace(/\d+/g, '')) >= 0 ? '0' : '#,##0.00'; });
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  }
+  function downloadXlsx() {
+    if (!D) return;
+    if (!tok()) return say('⚠️', 'Login again to load bills');
+    loadXlsx().then(function () {
+      var d = reportData(), wb = XLSX.utils.book_new(), per = d.R.label;
+      // 1 Summary
+      var S = [[SHOPINFO.name + ' – GST & SALES REPORT'], ['GSTIN: ' + SHOPINFO.gstin], ['Period: ' + per], ['Generated: ' + dmy(new Date()) + ' ' + hm(new Date())], [],
+        ['Source', 'Count', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Total'],
+        ['Quick Bills (counter, B2C)', d.q.n, d.q.tx, d.q.cg, d.q.sg, 0, d.q.total],
+        ['Tax Invoices', d.v.n, d.v.tx, d.v.cg, d.v.sg, d.v.ig, d.v.total],
+        ['GST SALES TOTAL', d.q.n + d.v.n, d.gst.tx, d.gst.cg, d.gst.sg, d.gst.ig, d.gst.total], [],
+        ['Quick Bill payment split', 'Amount'], ['Cash', d.q.cash], ['UPI', d.q.upi], ['Card', d.q.card], ['Total', d.q.total], [],
+        ['Site orders (reference – no GST split; do not add if already invoiced)', d.o.n, '', '', '', '', d.o.total]];
+      addSheet(wb, 'Summary', S, [52, 10, 15, 13, 13, 11, 15], ['B']);
+      // 2 Date-wise Quick Bills
+      var DW = [['Date', 'Bills', 'Cash', 'UPI', 'Card', 'Total', 'Taxable Value', 'CGST', 'SGST']], t = { n: 0, cash: 0, upi: 0, card: 0, total: 0, tx: 0, cg: 0, sg: 0 };
+      d.dayKeys.forEach(function (k) { var r = d.days[k]; DW.push([dmy(k + 'T00:00:00'), r.n, r.cash, r.upi, r.card, r.total, r.tx, r.cg, r.sg]); Object.keys(t).forEach(function (f) { t[f] += r[f]; }); });
+      DW.push(['TOTAL', t.n, r2(t.cash), r2(t.upi), r2(t.card), r2(t.total), r2(t.tx), r2(t.cg), r2(t.sg)]);
+      addSheet(wb, 'Date-wise Quick Bills', DW, [13, 8, 13, 13, 13, 14, 15, 12, 12], ['B']);
+      // 3 Quick bill invoices
+      var QB = [['Bill No', 'Date', 'Time', 'Customer', 'Phone', 'Payment', 'Items', 'Qty', 'Taxable Value', 'CGST', 'SGST', 'Discount/Round-off', 'Total']];
+      d.bills.forEach(function (b) { QB.push([b.billNo, dmy(b.billDate), hm(b.billDate), b.customerName || '', b.customerPhone || '', PAY[pay(b)] || pay(b), b.items.map(function (i) { return i.name + ' x' + i.qty + ' @' + i.rate; }).join('; '), r2(items(b)), b.taxable, b.cgst, b.sgst, b.adjustment || 0, b.total]); });
+      QB.push(['TOTAL', '', '', '', '', '', '', '', d.q.tx, d.q.cg, d.q.sg, '', d.q.total]);
+      addSheet(wb, 'Quick Bill Invoices', QB, [11, 12, 8, 20, 14, 9, 52, 7, 14, 11, 11, 12, 13]);
+      // 4 GST sales register (what goes to the tax office)
+      var GR = [['Invoice No', 'Date', 'Type', 'Customer', 'GSTIN', 'Place of Supply', 'Taxable Value', 'CGST', 'SGST', 'IGST', 'Round-off', 'Invoice Total']], rows = [];
+      d.invs.forEach(function (i) { rows.push({ dt: new Date(i.invoiceDate), r: [i.invoiceNumber, dmy(i.invoiceDate), 'Tax Invoice', (i.billTo || {}).name || '', (i.billTo || {}).gstin || '', i.placeOfSupply || '', i.subTotal || 0, i.totalCgst || 0, i.totalSgst || 0, i.totalIgst || 0, i.rounding || 0, i.grandTotal || 0] }); });
+      d.bills.forEach(function (b) { rows.push({ dt: new Date(b.billDate), r: [b.billNo, dmy(b.billDate), 'Counter Bill (B2C)', b.customerName || 'Cash Sale', '', 'Tamil Nadu (33)', b.taxable, b.cgst, b.sgst, 0, b.adjustment || 0, b.total] }); });
+      rows.sort(function (a, b) { return a.dt - b.dt; }).forEach(function (x) { GR.push(x.r); });
+      GR.push(['TOTAL', '', '', '', '', '', d.gst.tx, d.gst.cg, d.gst.sg, d.gst.ig, '', d.gst.total]);
+      addSheet(wb, 'GST Sales Register', GR, [13, 12, 19, 26, 18, 16, 15, 12, 12, 10, 10, 15]);
+      // 5 Tax invoices with HSN
+      var TI = [['Invoice No', 'Date', 'Customer', 'GSTIN', 'Item', 'HSN', 'Qty', 'Unit', 'Rate', 'Taxable Value', 'GST %', 'CGST', 'SGST', 'IGST', 'Line Total']];
+      d.invs.forEach(function (i) { (i.items || []).forEach(function (it) { TI.push([i.invoiceNumber, dmy(i.invoiceDate), (i.billTo || {}).name || '', (i.billTo || {}).gstin || '', it.description, it.hsn || '', it.qty, it.unit || '', it.rate, it.amount, it.gstPct, it.cgstAmt || 0, it.sgstAmt || 0, it.igstAmt || 0, it.total || 0]); }); });
+      addSheet(wb, 'Tax Invoices (HSN)', TI, [13, 12, 26, 18, 34, 11, 7, 7, 11, 14, 7, 11, 11, 10, 13], ['G']);
+      // 6 Site orders
+      var SO = [['Order', 'Date', 'Customer', 'Phone', 'Items', 'Payment', 'Status', 'Amount']];
+      d.orders.forEach(function (o) { var c = o.customer || {}; SO.push([o.orderId, dmy(o.createdAt), c.name || '', c.phone || '', o.items.map(function (i) { return i.name + ' x' + i.quantity + ' @' + i.price; }).join('; '), payName(o.paymentMethod), o.status, Number(o.totalAmount) || 0]); });
+      SO.push(['TOTAL', '', '', '', '', '', '', d.o.total]);
+      addSheet(wb, 'Site Orders', SO, [12, 12, 22, 14, 56, 9, 11, 13]);
+      // 7 Date-wise all sales
+      var AL = [['Date', 'Quick Bills', 'Tax Invoices', 'Site Orders', 'All Sales']], ta = { qb: 0, iv: 0, od: 0 };
+      d.allKeys.forEach(function (k) { var r = d.all[k]; AL.push([dmy(k + 'T00:00:00'), r2(r.qb), r2(r.iv), r2(r.od), r2(r.qb + r.iv + r.od)]); ta.qb += r.qb; ta.iv += r.iv; ta.od += r.od; });
+      AL.push(['TOTAL', r2(ta.qb), r2(ta.iv), r2(ta.od), r2(ta.qb + ta.iv + ta.od)]);
+      AL.push([]); AL.push(['Note: Site orders and Tax Invoices can overlap when an order was also invoiced.']);
+      addSheet(wb, 'Date-wise All Sales', AL, [13, 15, 15, 15, 15]);
+      XLSX.writeFile(wb, 'VBS-GST-Sales-Report-' + stamp() + '.xlsx');
+      say('✅', 'Excel downloaded');
+    }).catch(function (e) { say('❌', e.message); });
+  }
+
+  /* ---- printable report in the same look as your Tax Invoice ---- */
+  function openPrint() {
+    if (!D) return;
+    if (!tok()) return say('⚠️', 'Login again to load bills');
+    var d = reportData(), per = d.R.label, m = function (n) { return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var words = typeof numberToWordsIndian === 'function' ? 'Rupees ' + numberToWordsIndian(Math.round(d.gst.total)) + ' Only' : '';
+    var logo = location.origin + '/images/VBS_logo.png';
+    var reg = [];
+    d.invs.forEach(function (i) { reg.push({ dt: new Date(i.invoiceDate), no: i.invoiceNumber, type: 'Tax Invoice', cu: (i.billTo || {}).name || '', gs: (i.billTo || {}).gstin || '', tx: i.subTotal || 0, cg: i.totalCgst || 0, sg: i.totalSgst || 0, tt: i.grandTotal || 0 }); });
+    d.bills.forEach(function (b) { reg.push({ dt: new Date(b.billDate), no: b.billNo, type: 'Counter Bill', cu: custOf(b), gs: '', tx: b.taxable, cg: b.cgst, sg: b.sgst, tt: b.total }); });
+    reg.sort(function (a, b) { return a.dt - b.dt; });
+    var css = '@page{size:A4;margin:11mm}*{box-sizing:border-box}body{font-family:"DM Sans",Arial,sans-serif;color:#1a0f00;font-size:11px;margin:0;padding:0}' +
+      '.bar{background:#1a0f00;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center}.bar button{background:#c8902a;border:none;color:#fff;font-weight:700;padding:8px 16px;border-radius:8px;cursor:pointer}' +
+      '.pg{padding:14px 18px}.hd{display:flex;gap:14px;align-items:center;border-bottom:3px solid #c8902a;padding-bottom:10px}.hd img{width:74px;height:74px;object-fit:contain}' +
+      '.hd h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;margin:0;color:#1a0f00}.hd h1 small{font-size:14px;color:#8a7060;font-weight:500}.hd p{margin:2px 0;color:#5a4325;font-size:10.5px}' +
+      '.bd{display:inline-block;border:1.5px solid #c8902a;border-radius:6px;padding:2px 8px;margin:4px 6px 0 0;font-size:10px}.bd b{color:#c8902a}' +
+      '.tt{display:flex;justify-content:space-between;align-items:flex-end;margin:14px 0 8px}.tt h2{font-family:"Cormorant Garamond",Georgia,serif;font-size:22px;margin:0}.tt div{text-align:right;font-size:10.5px;line-height:1.6}' +
+      'h3{font-size:11px;color:#c8902a;text-transform:uppercase;letter-spacing:.6px;margin:14px 0 5px}' +
+      'table{width:100%;border-collapse:collapse;font-size:10px}th{background:#1a0f00;color:#e8c068;text-transform:uppercase;font-size:8.5px;letter-spacing:.4px;padding:6px 5px;text-align:left}th.r,td.r{text-align:right}' +
+      'td{padding:5px;border-bottom:1px solid #eadfc8}tr:nth-child(even) td{background:#fbf6ea}tfoot td{background:#f3e3c0!important;font-weight:800;border-top:2px solid #c8902a}' +
+      '.sum td{font-size:11px}.gt{background:#f3e3c0;padding:8px 12px;display:flex;justify-content:space-between;font-weight:800;font-size:14px;margin-top:8px;border-top:2px solid #c8902a}' +
+      '.ft{margin-top:22px;display:flex;justify-content:space-between;font-size:10px;color:#5a4325}.sg{text-align:right;margin-top:34px}.sg div{border-top:1px solid #999;display:inline-block;padding-top:4px;min-width:170px;text-align:center}' +
+      'tr{page-break-inside:avoid}@media print{.bar{display:none}}';
+    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sales Invoice Report – ' + esc(per) + '</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><style>' + css + '</style></head><body>' +
+      '<div class="bar"><span>Print or choose <b>Save as PDF</b> in the print window</span><button onclick="window.print()">🖨 Print / Save as PDF</button></div><div class="pg">' +
+      '<div class="hd"><img src="' + logo + '" onerror="this.style.display=\'none\'"/><div><h1>' + SHOPINFO.name + ' <small>' + SHOPINFO.tag + '</small></h1><p>' + SHOPINFO.addr + '</p><p>' + SHOPINFO.phone + '</p><p>' + SHOPINFO.mail + '</p>' +
+      '<span class="bd"><b>GSTIN</b> ' + SHOPINFO.gstin + '</span><span class="bd"><b>FSSAI</b> ' + SHOPINFO.fssai + '</span><span class="bd"><b>MSME</b> ' + SHOPINFO.msme + '</span></div></div>' +
+      '<div class="tt"><h2>SALES INVOICE REPORT</h2><div><b>Period:</b> ' + esc(per) + '<br><b>Generated:</b> ' + dmy(new Date()) + '<br><b>Place of Supply:</b> Tamil Nadu (33)</div></div>' +
+      '<h3>GST Sales Summary</h3><table class="sum"><thead><tr><th>Source</th><th class="r">Invoices</th><th class="r">Taxable Value</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead><tbody>' +
+      '<tr><td>Quick Bills (counter, B2C)</td><td class="r">' + d.q.n + '</td><td class="r">' + m(d.q.tx) + '</td><td class="r">' + m(d.q.cg) + '</td><td class="r">' + m(d.q.sg) + '</td><td class="r">' + m(d.q.total) + '</td></tr>' +
+      '<tr><td>Tax Invoices</td><td class="r">' + d.v.n + '</td><td class="r">' + m(d.v.tx) + '</td><td class="r">' + m(d.v.cg) + '</td><td class="r">' + m(d.v.sg) + '</td><td class="r">' + m(d.v.total) + '</td></tr></tbody>' +
+      '<tfoot><tr><td>TOTAL</td><td class="r">' + (d.q.n + d.v.n) + '</td><td class="r">' + m(d.gst.tx) + '</td><td class="r">' + m(d.gst.cg) + '</td><td class="r">' + m(d.gst.sg) + '</td><td class="r">' + m(d.gst.total) + '</td></tr></tfoot></table>' +
+      '<div class="gt"><span>Total Sales (incl. GST)</span><span>₹' + m(d.gst.total) + '</span></div>' + (words ? '<p style="margin:6px 0 0"><i>Amount in Words:</i> <b>' + esc(words) + '</b></p>' : '') +
+      '<h3>Quick Bills – date-wise (Cash + UPI + Card)</h3><table><thead><tr><th>Date</th><th class="r">Bills</th><th class="r">Cash</th><th class="r">UPI</th><th class="r">Card</th><th class="r">Total</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th></tr></thead><tbody>';
+    d.dayKeys.forEach(function (k) { var r = d.days[k]; h += '<tr><td>' + dmy(k + 'T00:00:00') + '</td><td class="r">' + r.n + '</td><td class="r">' + m(r.cash) + '</td><td class="r">' + m(r.upi) + '</td><td class="r">' + m(r.card) + '</td><td class="r">' + m(r.total) + '</td><td class="r">' + m(r.tx) + '</td><td class="r">' + m(r.cg) + '</td><td class="r">' + m(r.sg) + '</td></tr>'; });
+    h += '</tbody><tfoot><tr><td>TOTAL</td><td class="r">' + d.q.n + '</td><td class="r">' + m(d.q.cash) + '</td><td class="r">' + m(d.q.upi) + '</td><td class="r">' + m(d.q.card) + '</td><td class="r">' + m(d.q.total) + '</td><td class="r">' + m(d.q.tx) + '</td><td class="r">' + m(d.q.cg) + '</td><td class="r">' + m(d.q.sg) + '</td></tr></tfoot></table>' +
+      '<h3>Sales Invoice Register (' + reg.length + ' invoices)</h3><table><thead><tr><th>Invoice No</th><th>Date</th><th>Type</th><th>Customer</th><th>GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead><tbody>';
+    reg.forEach(function (x) { h += '<tr><td>' + esc(x.no) + '</td><td>' + dmy(x.dt) + '</td><td>' + x.type + '</td><td>' + esc(x.cu) + '</td><td>' + esc(x.gs) + '</td><td class="r">' + m(x.tx) + '</td><td class="r">' + m(x.cg) + '</td><td class="r">' + m(x.sg) + '</td><td class="r">' + m(x.tt) + '</td></tr>'; });
+    h += '</tbody><tfoot><tr><td colspan="5">TOTAL</td><td class="r">' + m(d.gst.tx) + '</td><td class="r">' + m(d.gst.cg) + '</td><td class="r">' + m(d.gst.sg) + '</td><td class="r">' + m(d.gst.total) + '</td></tr></tfoot></table>' +
+      '<div class="ft"><div><i>This is a computer-generated report and does not require a physical signature.</i></div><div class="sg">For ' + SHOPINFO.name + '<br><br><div>Authorized Signature</div></div></div></div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.print()},900)}<\/script></body></html>';
+    var w = window.open('', '_blank'); if (!w) return say('⚠️', 'Allow pop-ups for this site, then try again');
+    w.document.open(); w.document.write(h); w.document.close();
   }
 
   /* ---------- hook into the existing Tally functions ---------- */
