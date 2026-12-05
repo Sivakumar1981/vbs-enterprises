@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>VBS Admin Panel</title>
+<title>VBS Billing Software — PC Version</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
 <style>
 :root{--gold:#c9963a;--gold-l:#e8c068;--deep:#1a0f00;--cream:#fdf6ec;--warm:#f5e6cc;--text:#2d1a00;--muted:#8a7060;--card:#fff8f0;--border:#e8d5b8;--sh:0 4px 20px rgba(26,15,0,.10);--sh-lg:0 12px 48px rgba(26,15,0,.18)}
@@ -217,6 +217,43 @@ tr:hover td{background:var(--warm)}
 .inv-ship-same input{width:auto;accent-color:var(--gold)}
 .qi-tbl input.qi-hsn{width:80px}
 .qi-tbl input.qi-gst{width:70px}
+
+/* ── PC BILLING WORKSPACE (PC page only; mobile admin.html remains unchanged) ── */
+@media (min-width: 769px) {
+  body { min-width: 1024px; }
+  .sidebar { width: 252px; }
+  .sb-top { padding: 1.35rem 1.15rem; gap: .8rem; }
+  .sb-top img { height: 52px; }
+  .sb-top-text h2 { font-size: 1.15rem; }
+  .sn { padding: .82rem 1.35rem; font-size: .9rem; }
+  .topbar { padding: 1rem 2rem; }
+  .topbar h3 { font-size: 1.45rem; }
+  .tab-content { padding: 1.75rem 2rem 2.5rem; }
+  .fc, .tc { border-radius: 14px; }
+  #tab-invoice .fc { padding: 1.75rem; }
+  #tab-invoice .fgrid { grid-template-columns: repeat(2, minmax(220px, 1fr)); column-gap: 1.25rem; row-gap: 1rem; }
+  #tab-invoice .qi-tbl { min-width: 1050px; }
+  #tab-invoice .qi-tbl th, #tab-invoice .qi-tbl td { padding: .6rem .55rem; }
+  #tab-invoice .qi-tbl input, #tab-invoice .qi-tbl select { min-height: 40px; }
+  #tab-invoice .qi-tbl input.qi-particulars { min-width: 240px; }
+  #tab-invoice .qi-tbl input.qi-qty, #tab-invoice .qi-tbl input.qi-rate { width: 100px; }
+  #tab-invoice .qi-add { width: auto; min-width: 190px; }
+  #tab-invoice .q-actions { position: sticky; bottom: 0; z-index: 5; padding: .85rem; background: rgba(255,248,240,.96); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 -5px 18px rgba(26,15,0,.07); }
+  #invoice-preview-wrap { padding: 1rem; background: #e9dfd0; border-radius: 12px; }
+  #invoice-preview { width: 794px; max-width: none; }
+  #tab-invoice .tc { margin-top: 1.75rem; }
+  .stats { grid-template-columns: repeat(4, minmax(150px, 1fr)); }
+  .tw { overflow-x: auto; }
+  .tc-top { padding: 1.1rem 1.4rem; }
+  th { padding: .95rem 1.1rem; }
+  td { padding: .9rem 1.1rem; }
+}
+@media (min-width: 1400px) {
+  .sidebar { width: 270px; }
+  .tab-content { padding-left: 2.5rem; padding-right: 2.5rem; }
+  #tab-invoice .fc { padding: 2rem; }
+}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -267,7 +304,7 @@ tr:hover td{background:var(--warm)}
   </aside>
 
   <!-- MAIN -->
-  <div class="admin-main">
+  <div class="admin-main pc-billing-app">
     <div class="topbar">
       <button class="ham-admin" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
       <h3 id="tb-title">Dashboard</h3>
@@ -618,9 +655,14 @@ tr:hover td{background:var(--warm)}
           <div class="tc-top" style="flex-wrap:wrap;gap:.75rem">
             <div>
               <h3>📋 Final Report — Purchase & Sales</h3>
-              <p style="font-size:.75rem;color:var(--muted);margin-top:.2rem">Product-wise purchase price, sales price, quantity sold, gross & profit</p>
+              <p style="font-size:.75rem;color:var(--muted);margin-top:.2rem">Site orders + Quick bills combined — product-wise purchase price, sales price, quantity sold, gross & profit</p>
             </div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+              <select id="fr-source" onchange="renderFinalReport()" style="padding:.4rem .75rem;border:1.5px solid var(--border);border-radius:8px;font-size:.82rem">
+                <option value="">Site + Quick Bills</option>
+                <option value="site">Site Orders only</option>
+                <option value="bill">Quick Bills only</option>
+              </select>
               <select id="fr-month" onchange="renderFinalReport()" style="padding:.4rem .75rem;border:1.5px solid var(--border);border-radius:8px;font-size:.82rem">
                 <option value="">All Months</option>
                 <option value="0">January</option><option value="1">February</option>
@@ -634,6 +676,7 @@ tr:hover td{background:var(--warm)}
               <button class="btn-gh" onclick="document.getElementById('final-report-wrap').style.display='none'" style="font-size:.78rem;padding:.4rem .85rem">✕ Close</button>
             </div>
           </div>
+          <div id="final-report-split" style="font-size:.8rem;color:var(--muted);padding:.4rem 1rem .6rem"></div>
           <div style="overflow-x:auto">
             <table id="final-report-table" style="min-width:900px">
               <thead>
@@ -1028,7 +1071,48 @@ function showTab(t){
 /* ── DASHBOARD ── */
 /* ── TALLY ── */
 let allOrdersCache = [];
+let allBillsCache  = [];   // Quick (counter) bills
+let frProdNames    = {};   // productId -> product name (so bill items match the saved purchase prices)
 let tallyItemsData = [];
+
+async function loadBillsCache() {
+  try {
+    const r = await fetch(`${API}/bills?limit=5000`, {headers:{Authorization:`Bearer ${token}`}});
+    const d = await r.json();
+    if(d.success) allBillsCache = d.bills || [];
+  } catch(e) {}
+  if(!Object.keys(frProdNames).length) {
+    try {
+      const r = await fetch(`${API}/products`);
+      const d = await r.json();
+      if(d.success) d.products.forEach(p => { frProdNames[p._id] = p.name; });
+    } catch(e) {}
+  }
+}
+
+/* Site orders + Quick bills, shaped like orders so the Final Report logic treats both the same.
+   src: '' = both, 'site' = site orders only, 'bill' = quick bills only */
+function frSalesDocs(year, mIdx, src) {
+  const inPeriod = d => { const t = new Date(d); return t.getFullYear() === year && (mIdx === null || t.getMonth() === mIdx); };
+  let docs = [];
+  if(src !== 'bill') {
+    docs = docs.concat(allOrdersCache.filter(o => inPeriod(o.createdAt)).map(o => Object.assign({}, o, {src:'site'})));
+  }
+  if(src !== 'site') {
+    docs = docs.concat(allBillsCache.filter(b => inPeriod(b.billDate)).map(b => ({
+      src: 'bill',
+      createdAt: b.billDate,
+      totalAmount: Number(b.total) || 0,
+      items: (b.items || []).map(i => ({
+        name: frProdNames[i.productId] || i.name,
+        unit: 'per pcs',
+        price: Number(i.rate) || 0,
+        quantity: Number(i.qty) || 0
+      }))
+    })));
+  }
+  return docs;
+}
 
 async function loadTally() {
   try {
@@ -1036,9 +1120,13 @@ async function loadTally() {
     const d   = await res.json();
     if(!d.success) throw new Error(d.message);
     allOrdersCache = d.orders.filter(o => o.status !== 'cancelled');
+    await loadBillsCache();
 
-    // Populate year dropdown
-    const years = [...new Set(allOrdersCache.map(o => new Date(o.createdAt).getFullYear()))].sort((a,b)=>b-a);
+    // Populate year dropdown (site orders + quick bills)
+    const years = [...new Set([
+      ...allOrdersCache.map(o => new Date(o.createdAt).getFullYear()),
+      ...allBillsCache.map(b => new Date(b.billDate).getFullYear())
+    ])].sort((a,b)=>b-a);
     const ySel  = document.getElementById('tally-year');
     const curY  = ySel.value || new Date().getFullYear();
     ySel.innerHTML = years.map(y=>`<option value="${y}" ${y==curY?'selected':''}>${y}</option>`).join('');
@@ -1335,6 +1423,7 @@ async function loadAndRenderFinalReport() {
       });
     }
   } catch(e) {}
+  await loadBillsCache();
   renderFinalReport();
 }
 
@@ -1343,8 +1432,14 @@ function renderFinalReport() {
   const month = document.getElementById('fr-month')?.value;
   const mIdx  = month !== '' && month !== null && month !== undefined ? parseInt(month) : null;
 
-  let orders = allOrdersCache.filter(o => new Date(o.createdAt).getFullYear() === year);
-  if(mIdx !== null) orders = orders.filter(o => new Date(o.createdAt).getMonth() === mIdx);
+  const frSrc = document.getElementById('fr-source')?.value || '';
+  const orders = frSalesDocs(year, mIdx, frSrc);
+  {
+    const sp = {site:{n:0,t:0}, bill:{n:0,t:0}};
+    frSalesDocs(year, mIdx, '').forEach(d => { sp[d.src].n++; sp[d.src].t += d.totalAmount; });
+    const el = document.getElementById('final-report-split');
+    if(el) el.innerHTML = `🌐 Site orders: <b>${sp.site.n}</b> (₹${Math.round(sp.site.t).toLocaleString('en-IN')}) &nbsp;|&nbsp; 🖨 Quick bills: <b>${sp.bill.n}</b> (₹${Math.round(sp.bill.t).toLocaleString('en-IN')}) &nbsp;|&nbsp; Combined: <b>₹${Math.round(sp.site.t+sp.bill.t).toLocaleString('en-IN')}</b>`;
+  }
 
   const prodMap = {};
   const useMonth = mIdx !== null ? mIdx : new Date().getMonth();
@@ -1464,8 +1559,8 @@ function downloadFinalReportExcel() {
   const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const periodLabel = mIdx !== null ? months[mIdx] + ' ' + year : 'Full Year ' + year;
 
-  let orders = allOrdersCache.filter(o => new Date(o.createdAt).getFullYear() === year);
-  if(mIdx !== null) orders = orders.filter(o => new Date(o.createdAt).getMonth() === mIdx);
+  const frSrc = document.getElementById('fr-source')?.value || '';
+  const orders = frSalesDocs(year, mIdx, frSrc);
 
   const useMonth2 = mIdx !== null ? mIdx : new Date().getMonth();
   const prodMap = {};
@@ -1492,6 +1587,7 @@ function downloadFinalReportExcel() {
   const NL = String.fromCharCode(10);
   let csv = 'VBS Enterprises - Final Report' + NL;
   csv += 'Period: ' + periodLabel + NL;
+  csv += 'Source: ' + (frSrc==='site' ? 'Site orders only' : frSrc==='bill' ? 'Quick bills only' : 'Site orders + Quick bills') + NL;
   csv += 'Generated: ' + new Date().toLocaleString('en-IN') + NL + NL;
   csv += 'Product Name,Unit,Purchase Price (Rs),Sales Price (Rs),Qty Sold,Purchase Total (Rs),Sales Total (Rs),Difference (Rs),Profit (Rs)' + NL;
 
