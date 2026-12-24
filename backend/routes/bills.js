@@ -15,9 +15,15 @@ router.post('/reserve-number', auth, async (req, res) => {
     const docs = await Bill.find({ billNo: { $regex: '^VBS-' } }, 'billNo').lean();
     let highest = 0;
     for (const doc of docs) { const m = re.exec(doc.billNo || ''); if (m) highest = Math.max(highest, Number(m[1])); }
-    try { await BillCounter.updateOne({ _id: prefix }, { $setOnInsert: { seq: highest } }, { upsert: true }); }
+    // Reconcile the counter with all existing VBS bills on every reservation.
+    // $max is atomic, so simultaneous requests cannot move the sequence backwards.
+    try { await BillCounter.updateOne({ _id: prefix }, { $max: { seq: highest } }, { upsert: true }); }
     catch (e) { if (e.code !== 11000) throw e; }
-    const counter = await BillCounter.findOneAndUpdate({ _id: prefix }, { $inc: { seq: 1 } }, { new: true });
+    const counter = await BillCounter.findOneAndUpdate(
+      { _id: prefix },
+      { $max: { seq: highest }, $inc: { seq: 1 } },
+      { new: true, upsert: true }
+    );
     res.json({ success: true, billNo: prefix + '-' + String(counter.seq).padStart(4, '0') });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
