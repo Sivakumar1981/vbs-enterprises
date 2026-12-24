@@ -576,10 +576,20 @@
     var kb = document.createElement('div'); kb.className = 'hint'; kb.textContent = 'Data sent to printer: ' + (job.bytes.length / 1024).toFixed(1) + ' KB'; box.appendChild(kb);
     $('pvPrint').onclick = function () {
       $('pvPrint').disabled = true;
-      sendBytes(job.bytes, false).then(function () {
-        if (!reprintFn) { commitBill(b); clearCart(); $('sheet').classList.remove('open'); }
-        closeModal('pv'); toast('✅ Printed ' + b.billNo);
-      }).catch(printError).then(function () { $('pvPrint').disabled = false; });
+      // A preview is only a preview: reserve the real shared number on PRINT.
+      var ready = reprintFn ? Promise.resolve({ bill: b, job: job }) :
+        reserveBillNo().then(function (billNo) {
+          var finalBill = makeBill(billNo);
+          return { bill: finalBill, job: buildPrint(finalBill, false) };
+        });
+      ready.then(function (x) {
+        if (!reprintFn) commitBill(x.bill);
+        return sendBytes(x.job.bytes, false).then(function () {
+          if (!reprintFn) { clearCart(); $('sheet').classList.remove('open'); }
+          closeModal('pv'); toast('✅ Printed ' + x.bill.billNo);
+        });
+      }).catch(function (e) { toast(e.message || 'Could not print bill', true); })
+        .then(function () { $('pvPrint').disabled = false; });
     };
     openModal('pv');
   }
@@ -775,10 +785,8 @@
     $('printBtn').onclick = printNow;
     $('previewBtn').onclick = function () {
       if (!cart.length) return;
-      $('previewBtn').disabled = true;
-      reserveBillNo().then(function (billNo) { showPreview(makeBill(billNo), null); })
-        .catch(function (e) { toast(e.message || 'Could not reserve bill number', true); })
-        .then(function () { $('previewBtn').disabled = !cart.length; });
+      // Placeholder only; no server number is consumed until the user prints.
+      showPreview(makeBill('VBS-????'), null);
     };
     $('clearBtn').onclick = function () { if (cart.length && confirm('Clear this bill?')) clearCart(); };
     $('customBtn').onclick = addCustom;
