@@ -25,7 +25,7 @@
   var PAY = { cash: 'CASH', upi: 'UPI', card: 'CARD' };
   var ICONS = { saree: '👘', nighty: '🌙', chudidhar: '👗', blouse: '🪡', oil: '🫙', rice: '🌾', ghee: '🧈', honey: '🍯', peanut: '🥜', other: '📦' };
 
-  var DEFAULTS = { width: 576, lang: 'both', method: 'ble', speed: 'fast', gst: 5, prefix: 'B', awake: true, hidden: ['saree', 'nighty', 'chudidhar', 'blouse'] };
+  var DEFAULTS = { width: 576, lang: 'both', method: 'ble', speed: 'fast', gst: 5, prefix: 'VBS', awake: true, hidden: ['saree', 'nighty', 'chudidhar', 'blouse'] };
   var SPEEDS = { turbo: [512, 2], fast: [240, 4], normal: [180, 10], safe: [100, 18] };   // [bytes per write, ms pause]
   var FONT = "'Noto Sans Tamil','Noto Sans','Nirmala UI','Latha','Tamil Sangam MN',Arial,Helvetica,sans-serif";
 
@@ -205,7 +205,13 @@
   function clearCart() { cart = []; $('finalTotal').value = ''; $('custName').value = ''; $('custPhone').value = ''; $('cust').classList.remove('open'); custState(); setPay('cash'); renderCart(); }
 
   /* Build the bill object (rupees, 2 decimals) */
-  function nextNo() { return (parseInt(lsGet('qb_seq', '0'), 10) || 0) + 1; }
+  function reserveBillNo() {
+    var tok = lsGet('vbs_atoken', '');
+    if (!tok) return Promise.reject(new Error('Please log in before printing a bill.'));
+    return fetch(API + '/bills/reserve-number', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) { if (!r.ok) throw new Error('Could not reserve a bill number from the cloud.'); return r.json(); })
+      .then(function (d) { if (!d.success || !d.billNo) throw new Error(d.message || 'Could not reserve a bill number.'); return d.billNo; });
+  }
   function cleanName(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40); }
   function cleanPhone(v) { return String(v || '').replace(/[^0-9+\- ]/g, '').trim().slice(0, 15); }
   function custState() {                 // highlight the 👤 button when a name/number has been typed
@@ -213,12 +219,11 @@
     $('custBtn').classList.toggle('on', has);
     $('custBtn').textContent = has ? '👤 ' + (cleanName($('custName').value) || cleanPhone($('custPhone').value)).slice(0, 12) + ' ✔' : '👤 Customer';
   }
-  function makeBill() {
+  function makeBill(billNo) {
     var b = computeBill(cart, $('finalTotal').value, S.gst);
-    var no = nextNo();
     return {
       clientId: uid(),
-      billNo: S.prefix + '-' + String(no).padStart(4, '0'),
+      billNo: billNo,
       billDate: new Date().toISOString(),
       items: b.lines.map(function (x) {
         return { productId: x.l.pid || '', name: x.l.en, tamilName: x.l.ta || '', qty: Number(x.l.qty), rate: Number(x.l.rate), amount: x.amt / 100 };
@@ -226,8 +231,7 @@
       paymentType: payType,
       customerName: cleanName($('custName').value), customerPhone: cleanPhone($('custPhone').value),
       itemsTotal: b.sum / 100, adjustment: b.adj / 100, gstRate: S.gst,
-      taxable: b.taxable / 100, cgst: b.cgst / 100, sgst: b.sgst / 100, total: b.total / 100,
-      _no: no
+      taxable: b.taxable / 100, cgst: b.cgst / 100, sgst: b.sgst / 100, total: b.total / 100
     };
   }
 
@@ -487,7 +491,6 @@
      SAVE (background) – recent list + offline queue
      ============================================================ */
   function commitBill(b) {
-    lsSet('qb_seq', String(b._no)); delete b._no;
     var recent = jget('qb_recent', []); recent.unshift(b); jset('qb_recent', recent.slice(0, 60));
     var q = jget('qb_queue', []); q.push(b); jset('qb_queue', q);
     updateBadge(); sync();
@@ -531,13 +534,6 @@
     b.style.display = 'inline-block';
     b.textContent = needLogin ? '⚠ Login to save ' + n : '☁ ' + n + ' waiting';
   }
-  function refreshSeq() {
-    var tok = lsGet('vbs_atoken', ''); if (!tok) return;
-    fetch(API + '/bills/next-number?prefix=' + encodeURIComponent(S.prefix), { headers: { Authorization: 'Bearer ' + tok } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) { if (d.success && d.last > (parseInt(lsGet('qb_seq', '0'), 10) || 0)) lsSet('qb_seq', String(d.last)); })
-      .catch(function () {});
-  }
 
   /* ============================================================
      ACTIONS
@@ -555,12 +551,16 @@
     if (printing || !cart.length) return;
     var bad = cart.filter(function (l) { return !(Number(l.qty) > 0) || !(Number(l.rate) >= 0); });
     if (bad.length) return toast('Check quantity / price of: ' + bad[0].en, true);
-    printing = true; $('printBtn').disabled = true; $('printBtn').textContent = 'Printing…';
-    var b = makeBill(), job;
-    try { job = buildPrint(b, false); } catch (e) { printing = false; resetPrintBtn(); return toast('Could not build bill: ' + e.message, true); }
-    sendBytes(job.bytes, false).then(function () {
-      commitBill(b); clearCart(); $('sheet').classList.remove('open'); toast('✅ Printed ' + b.billNo);
-    }).catch(printError).then(function () { printing = false; resetPrintBtn(); });
+    printing = true; $('printBtn').disabled = true; $('printBtn').textContent = 'Reserving number…';
+    reserveBillNo().then(function (billNo) {
+      var b = makeBill(billNo), job;
+      try { job = buildPrint(b, false); } catch (e) { throw new Error('Could not build bill: ' + e.message); }
+      $('printBtn').textContent = 'Printing…';
+      return sendBytes(job.bytes, false).then(function () {
+        commitBill(b); clearCart(); $('sheet').classList.remove('open'); toast('✅ Printed ' + b.billNo);
+      });
+    }).catch(function (e) { toast(e.message || 'Could not print bill', true); })
+      .then(function () { printing = false; resetPrintBtn(); });
   }
   function resetPrintBtn() { $('printBtn').textContent = '🖨 PRINT'; $('printBtn').disabled = !cart.length; }
 
@@ -576,10 +576,19 @@
     var kb = document.createElement('div'); kb.className = 'hint'; kb.textContent = 'Data sent to printer: ' + (job.bytes.length / 1024).toFixed(1) + ' KB'; box.appendChild(kb);
     $('pvPrint').onclick = function () {
       $('pvPrint').disabled = true;
-      sendBytes(job.bytes, false).then(function () {
-        if (!reprintFn) { commitBill(b); clearCart(); $('sheet').classList.remove('open'); }
-        closeModal('pv'); toast('✅ Printed ' + b.billNo);
-      }).catch(printError).then(function () { $('pvPrint').disabled = false; });
+      // A preview is only a preview: reserve the real shared number on PRINT.
+      var ready = reprintFn ? Promise.resolve({ bill: b, job: job }) :
+        reserveBillNo().then(function (billNo) {
+          var finalBill = makeBill(billNo);
+          return { bill: finalBill, job: buildPrint(finalBill, false) };
+        });
+      ready.then(function (x) {
+        return sendBytes(x.job.bytes, false).then(function () {
+          if (!reprintFn) { commitBill(x.bill); clearCart(); $('sheet').classList.remove('open'); }
+          closeModal('pv'); toast('✅ Printed ' + x.bill.billNo);
+        });
+      }).catch(function (e) { toast(e.message || 'Could not print bill', true); })
+        .then(function () { $('pvPrint').disabled = false; });
     };
     openModal('pv');
   }
@@ -623,7 +632,7 @@
       .then(function (d) {
         if (!d.success) throw new Error(d.message || 'Login failed');
         lsSet('vbs_atoken', d.token); needLogin = false; $('lgPass').value = '';
-        closeModal('lg'); toast('Logged in'); refreshSeq(); sync();
+        closeModal('lg'); toast('Logged in'); sync();
       })
       .catch(function (e) { toast(e.message, true); })
       .then(function () { $('lgBtn').disabled = false; });
@@ -729,7 +738,7 @@
     $('sSpeed').onchange = function () { S.speed = this.value; saveSettings(); };
     $('sAwake').onchange = function () { S.awake = this.checked; saveSettings(); if (S.awake) keepAwake(); else releaseAwake(); };
     $('sGst').onchange = function () { var v = parseFloat(this.value); if (isFinite(v) && v >= 0 && v < 100) { S.gst = v; saveSettings(); updateTotals(); } else this.value = S.gst; };
-    $('sPrefix').onchange = function () { var v = this.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'B'; this.value = v; S.prefix = v; saveSettings(); lsSet('qb_seq', '0'); refreshSeq(); };
+    $('sPrefix').onchange = function () { var v = 'VBS'; this.value = v; S.prefix = v; saveSettings(); };
     $('sCats').addEventListener('change', function (e) {
       var c = e.target.dataset.sc; if (!c) return;
       var h = (S.hidden || []).filter(function (x) { return x !== c.toLowerCase(); });
@@ -773,7 +782,11 @@
     $('dockInfo').onclick = function () { $('sheet').classList.toggle('open'); };
     $('closeSheet').onclick = function () { $('sheet').classList.remove('open'); };
     $('printBtn').onclick = printNow;
-    $('previewBtn').onclick = function () { if (cart.length) showPreview(makeBill(), null); };
+    $('previewBtn').onclick = function () {
+      if (!cart.length) return;
+      // Placeholder only; no server number is consumed until the user prints.
+      showPreview(makeBill('VBS-????'), null);
+    };
     $('clearBtn').onclick = function () { if (cart.length && confirm('Clear this bill?')) clearCart(); };
     $('customBtn').onclick = addCustom;
 
@@ -809,7 +822,7 @@
     $('lgSkip').onclick = function () { closeModal('lg'); };
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) { refreshSeq(); sync(); keepAwake(); if (S.method === 'ble' && BLE.device && !isConnected()) scheduleReconnect(0); }
+      if (!document.hidden) { sync(); keepAwake(); if (S.method === 'ble' && BLE.device && !isConnected()) scheduleReconnect(0); }
     });
     document.addEventListener('pointerdown', function () { if (!wake) keepAwake(); }, { passive: true });
     window.addEventListener('online', function () { setNet(true); sync(); loadProducts(); });
@@ -817,7 +830,7 @@
 
     keepAwake(); restorePrinter();
     loadProducts();
-    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { refreshSeq(); sync(); }
+    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { sync(); }
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
