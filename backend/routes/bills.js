@@ -11,7 +11,7 @@ const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
 router.post('/reserve-number', auth, async (req, res) => {
   try {
     const prefix = 'VBS';
-    const re = /^VBS-(\\d+)$/;
+    const re = /^VBS-(\d+)$/;
     const docs = await Bill.find({ billNo: { $regex: '^VBS-' } }, 'billNo').lean();
     let highest = 0;
     for (const doc of docs) { const m = re.exec(doc.billNo || ''); if (m) highest = Math.max(highest, Number(m[1])); }
