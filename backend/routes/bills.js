@@ -65,6 +65,13 @@ router.post('/', auth, async (req, res) => {
     const existing = await Bill.findOne({ clientId: b.clientId });
     if (existing) return res.json({ success: true, duplicate: true, bill: existing });
 
+    // Reject a bill number already stored. The shared reservation endpoint is the
+    // normal source of numbers; this guard also protects against stale clients.
+    const numberAlreadyUsed = await Bill.findOne({ billNo: b.billNo }).select('_id').lean();
+    if (numberAlreadyUsed) {
+      return res.status(409).json({ success: false, duplicate: true, message: 'This bill number is already used. Please refresh and print again.' });
+    }
+
     // GST sanity check: taxable + CGST + SGST must equal the total that was entered
     const total = r2(b.total), parts = r2(b.taxable) + r2(b.cgst) + r2(b.sgst);
     if (!(total >= 0) || Math.abs(parts - total) > 0.011) {
