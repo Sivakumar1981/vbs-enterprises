@@ -21,7 +21,7 @@ router.post('/reserve-number', auth, async (req, res) => {
     catch (e) { if (e.code !== 11000) throw e; }
     const counter = await BillCounter.findOneAndUpdate(
       { _id: prefix },
-      { $max: { seq: highest }, $inc: { seq: 1 } },
+      { $inc: { seq: 1 } },
       { new: true, upsert: true }
     );
     res.json({ success: true, billNo: prefix + '-' + String(counter.seq).padStart(4, '0') });
