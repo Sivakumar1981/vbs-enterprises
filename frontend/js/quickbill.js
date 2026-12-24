@@ -583,9 +583,8 @@
           return { bill: finalBill, job: buildPrint(finalBill, false) };
         });
       ready.then(function (x) {
-        if (!reprintFn) commitBill(x.bill);
         return sendBytes(x.job.bytes, false).then(function () {
-          if (!reprintFn) { clearCart(); $('sheet').classList.remove('open'); }
+          if (!reprintFn) { commitBill(x.bill); clearCart(); $('sheet').classList.remove('open'); }
           closeModal('pv'); toast('✅ Printed ' + x.bill.billNo);
         });
       }).catch(function (e) { toast(e.message || 'Could not print bill', true); })
@@ -633,7 +632,7 @@
       .then(function (d) {
         if (!d.success) throw new Error(d.message || 'Login failed');
         lsSet('vbs_atoken', d.token); needLogin = false; $('lgPass').value = '';
-        closeModal('lg'); toast('Logged in'); refreshSeq(); sync();
+        closeModal('lg'); toast('Logged in'); sync();
       })
       .catch(function (e) { toast(e.message, true); })
       .then(function () { $('lgBtn').disabled = false; });
@@ -739,7 +738,7 @@
     $('sSpeed').onchange = function () { S.speed = this.value; saveSettings(); };
     $('sAwake').onchange = function () { S.awake = this.checked; saveSettings(); if (S.awake) keepAwake(); else releaseAwake(); };
     $('sGst').onchange = function () { var v = parseFloat(this.value); if (isFinite(v) && v >= 0 && v < 100) { S.gst = v; saveSettings(); updateTotals(); } else this.value = S.gst; };
-    $('sPrefix').onchange = function () { var v = this.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'B'; this.value = v; S.prefix = v; saveSettings(); lsSet('qb_seq', '0'); refreshSeq(); };
+    $('sPrefix').onchange = function () { var v = 'VBS'; this.value = v; S.prefix = v; saveSettings(); };
     $('sCats').addEventListener('change', function (e) {
       var c = e.target.dataset.sc; if (!c) return;
       var h = (S.hidden || []).filter(function (x) { return x !== c.toLowerCase(); });
@@ -823,7 +822,7 @@
     $('lgSkip').onclick = function () { closeModal('lg'); };
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) { refreshSeq(); sync(); keepAwake(); if (S.method === 'ble' && BLE.device && !isConnected()) scheduleReconnect(0); }
+      if (!document.hidden) { sync(); keepAwake(); if (S.method === 'ble' && BLE.device && !isConnected()) scheduleReconnect(0); }
     });
     document.addEventListener('pointerdown', function () { if (!wake) keepAwake(); }, { passive: true });
     window.addEventListener('online', function () { setNet(true); sync(); loadProducts(); });
@@ -831,7 +830,7 @@
 
     keepAwake(); restorePrinter();
     loadProducts();
-    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { refreshSeq(); sync(); }
+    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { sync(); }
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
