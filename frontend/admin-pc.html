@@ -602,7 +602,7 @@ tr:hover td{background:var(--warm)}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.5rem">
           <!-- Monthly Table -->
           <div class="tc" id="tally-monthly-wrap">
-            <div class="tc-top"><h3>📅 Monthly Orders</h3></div>
+            <div class="tc-top"><h3>📅 Monthly Sales (Site Orders + Quick Bills)</h3></div>
             <table>
               <thead><tr>
                 <th>Month</th><th style="text-align:right">Orders</th>
@@ -1165,12 +1165,21 @@ function renderTally() {
     mMap[m].items += o.items.reduce((s,i)=>s+i.quantity,0);
     mMap[m].rev   += o.totalAmount;
   });
-  document.getElementById('tally-monthly').innerHTML = Object.keys(mMap).sort((a,b)=>b-a).map(m=>`
+  // Table: site orders + Quick Bills (mMap stays site-only because the chart adds bills itself)
+  const tMap = {};
+  frSalesDocs(year, null, '').forEach(o=>{
+    const m = new Date(o.createdAt).getMonth();
+    if(!tMap[m]) tMap[m] = {orders:0,items:0,rev:0};
+    tMap[m].orders++;
+    tMap[m].items += o.items.reduce((s,i)=>s+i.quantity,0);
+    tMap[m].rev   += o.totalAmount;
+  });
+  document.getElementById('tally-monthly').innerHTML = Object.keys(tMap).sort((a,b)=>b-a).map(m=>`
     <tr class="month-row" onclick="selectMonth(${m})">
       <td><strong>${months[m]}</strong></td>
-      <td style="text-align:right">${mMap[m].orders}</td>
-      <td style="text-align:right">${mMap[m].items}</td>
-      <td style="text-align:right;font-weight:700;color:var(--gold)">₹${mMap[m].rev.toLocaleString('en-IN')}</td>
+      <td style="text-align:right">${tMap[m].orders}</td>
+      <td style="text-align:right">${tMap[m].items}</td>
+      <td style="text-align:right;font-weight:700;color:var(--gold)">₹${tMap[m].rev.toLocaleString('en-IN')}</td>
     </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--muted)">No data</td></tr>';
 
   // Category breakdown — use actual received amount (after discount)
