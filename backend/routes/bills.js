@@ -5,7 +5,21 @@ const BillCounter = require('../models/BillCounter');
 const auth    = require('../middleware/auth');
 
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
+const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);\n
+// Reconcile the shared counter to the highest bill number still present.
+// Called after deletion so deleting the latest bill makes that number available again.
+async function reconcileVbsCounter() {
+  const docs = await Bill.find({ billNo: { $regex: '^VBS-' } }, 'billNo').lean();
+  let highest = 0;
+  for (const doc of docs) {
+    const match = /^VBS-(\\d+)$/.exec(doc.billNo || '');
+    if (match) highest = Math.max(highest, Number(match[1]));
+  }
+  await BillCounter.updateOne({ _id: 'VBS' }, { $max: { seq: highest } }, { upsert: true });
+  // Only lower the counter when the highest remaining saved bill is below it.
+  await BillCounter.updateOne({ _id: 'VBS', seq: { $gt: highest } }, { $set: { seq: highest } });
+}
+
 
 // Atomically reserve the next shared bill number before printing.
 router.post('/reserve-number', async (req, res) => {
@@ -102,6 +116,7 @@ router.post('/', async (req, res) => {
 router.delete('/by-client/:clientId', auth, async (req, res) => {
   try {
     const r = await Bill.deleteOne({ clientId: req.params.clientId });
+    if (r.deletedCount) await reconcileVbsCounter();
     res.json({ success: true, deleted: r.deletedCount || 0 });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
@@ -112,6 +127,7 @@ router.delete('/:id', auth, async (req, res) => {
     const bill = await Bill.findById(req.params.id);
     if (!bill) return res.status(404).json({ success: false, message: 'Not found' });
     await bill.deleteOne();
+    await reconcileVbsCounter();
     res.json({ success: true, message: 'Bill deleted' });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 });
