@@ -8,7 +8,7 @@ const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
 
 // Atomically reserve the next shared bill number before printing.
-router.post('/reserve-number', auth, async (req, res) => {
+router.post('/reserve-number', async (req, res) => {
   try {
     const prefix = 'VBS';
     const re = /^VBS-(\d+)$/;
@@ -56,7 +56,7 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Save a bill (already printed on the phone). Safe to call repeatedly with the same clientId.
-router.post('/', auth, async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const b = req.body || {};
     if (!b.clientId || !b.billNo) return res.status(400).json({ success: false, message: 'clientId and billNo required' });

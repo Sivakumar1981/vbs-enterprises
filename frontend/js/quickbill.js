@@ -206,9 +206,7 @@
 
   /* Build the bill object (rupees, 2 decimals) */
   function reserveBillNo() {
-    var tok = lsGet('vbs_atoken', '');
-    if (!tok) return Promise.reject(new Error('Please log in before printing a bill.'));
-    return fetch(API + '/bills/reserve-number', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })
+    return fetch(API + '/bills/reserve-number', { method: 'POST' })
       .then(function (r) { if (!r.ok) throw new Error('Could not reserve a bill number from the cloud.'); return r.json(); })
       .then(function (d) { if (!d.success || !d.billNo) throw new Error(d.message || 'Could not reserve a bill number.'); return d.billNo; });
   }
@@ -501,13 +499,12 @@
     if (syncing) return;
     var tok = lsGet('vbs_atoken', '');
     if (!pending()) { updateBadge(); return; }
-    if (!tok) { needLogin = true; updateBadge(); return; }
     syncing = true;
     function done() { syncing = false; updateBadge(); }
     function authFail() { lsDel('vbs_atoken'); needLogin = true; throw new Error('auth'); }
     function stepDel() {
       var dq = jget('qb_delq', []);
-      if (!dq.length) return done();
+      if (!dq.length || !tok) return done();
       fetch(API + '/bills/by-client/' + encodeURIComponent(dq[0]), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } })
         .then(function (r) {
           if (r.status === 401 || r.status === 403) authFail();
@@ -518,7 +515,7 @@
     function step() {
       var q = jget('qb_queue', []);
       if (!q.length) return stepDel();
-      fetch(API + '/bills', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(q[0]) })
+      fetch(API + '/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q[0]) })
         .then(function (r) {
           if (r.status === 401 || r.status === 403) authFail();
           if (r.status === 400) { var f = jget('qb_failed', []); f.push(q[0]); jset('qb_failed', f); }   // keep a copy, never lose a bill
@@ -532,7 +529,7 @@
     var n = pending(), b = $('sync');
     if (!n) { b.style.display = 'none'; return; }
     b.style.display = 'inline-block';
-    b.textContent = needLogin ? '⚠ Login to save ' + n : '☁ ' + n + ' waiting';
+    b.textContent = '☁ ' + n + ' waiting';
   }
 
   /* ============================================================
@@ -664,7 +661,8 @@
   function openRecent() {
     renderHistory(jget('qb_recent', []), false);
     openModal('rc');
-    var tok = lsGet('vbs_atoken', ''); if (!tok) { needLogin = true; return; }
+    var tok = lsGet('vbs_atoken', '');
+    if (!tok) return;
     fetch(API + '/bills?limit=300', { headers: { Authorization: 'Bearer ' + tok } })
       .then(function (r) { if (r.status === 401 || r.status === 403) { lsDel('vbs_atoken'); needLogin = true; updateBadge(); throw new Error('auth'); } return r.json(); })
       .then(function (d) {
@@ -800,7 +798,7 @@
       }
       bleConnect(true).then(function () { toast('Printer connected'); }).catch(printError);
     };
-    $('sync').onclick = function () { if (needLogin || !lsGet('vbs_atoken', '')) openModal('lg'); else sync(); };
+    $('sync').onclick = function () { sync(); };
     $('recentBtn').onclick = openRecent;
     $('setBtn').onclick = openSettings;
     $('rcList').addEventListener('click', function (e) {
@@ -830,7 +828,7 @@
 
     keepAwake(); restorePrinter();
     loadProducts();
-    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { sync(); }
+    sync();
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
