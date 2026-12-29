@@ -5,7 +5,8 @@ const BillCounter = require('../models/BillCounter');
 const auth    = require('../middleware/auth');
 
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);\n
+const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);
+
 // After deletion, reuse the highest VBS number that is still present in saved bills.
 async function reconcileVbsCounter() {
   const docs = await Bill.find({ billNo: { $regex: '^VBS-' } }, 'billNo').lean();
