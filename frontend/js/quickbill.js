@@ -504,7 +504,7 @@
     function authFail() { lsDel('vbs_atoken'); needLogin = true; throw new Error('auth'); }
     function stepDel() {
       var dq = jget('qb_delq', []);
-      if (!dq.length) return done();
+      if (!dq.length || !tok) return done();
       fetch(API + '/bills/by-client/' + encodeURIComponent(dq[0]), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } })
         .then(function (r) {
           if (r.status === 401 || r.status === 403) authFail();
@@ -515,7 +515,7 @@
     function step() {
       var q = jget('qb_queue', []);
       if (!q.length) return stepDel();
-      fetch(API + '/bills', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(q[0]) })
+      fetch(API + '/bills', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q[0]) })
         .then(function (r) {
           if (r.status === 401 || r.status === 403) authFail();
           if (r.status === 400) { var f = jget('qb_failed', []); f.push(q[0]); jset('qb_failed', f); }   // keep a copy, never lose a bill
@@ -661,7 +661,8 @@
   function openRecent() {
     renderHistory(jget('qb_recent', []), false);
     openModal('rc');
-    var tok = lsGet('vbs_atoken', ''); if (!tok) { needLogin = true; return; }
+    var tok = lsGet('vbs_atoken', '');
+    if (!tok) return;
     fetch(API + '/bills?limit=300', { headers: { Authorization: 'Bearer ' + tok } })
       .then(function (r) { if (r.status === 401 || r.status === 403) { lsDel('vbs_atoken'); needLogin = true; updateBadge(); throw new Error('auth'); } return r.json(); })
       .then(function (d) {
