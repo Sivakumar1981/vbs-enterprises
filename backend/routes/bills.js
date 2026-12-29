@@ -6,20 +6,20 @@ const auth    = require('../middleware/auth');
 
 const r2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const clean = (s, max) => String(s == null ? '' : s).trim().slice(0, max);\n
-// Reconcile the shared counter to the highest bill number still present.
-// Called after deletion so deleting the latest bill makes that number available again.
+// After deletion, reuse the highest VBS number that is still present in saved bills.
 async function reconcileVbsCounter() {
   const docs = await Bill.find({ billNo: { $regex: '^VBS-' } }, 'billNo').lean();
   let highest = 0;
   for (const doc of docs) {
-    const match = /^VBS-(\\d+)$/.exec(doc.billNo || '');
+    const match = /^VBS-(\d+)$/.exec(doc.billNo || '');
     if (match) highest = Math.max(highest, Number(match[1]));
   }
-  await BillCounter.updateOne({ _id: 'VBS' }, { $max: { seq: highest } }, { upsert: true });
-  // Only lower the counter when the highest remaining saved bill is below it.
-  await BillCounter.updateOne({ _id: 'VBS', seq: { $gt: highest } }, { $set: { seq: highest } });
+  await BillCounter.updateOne(
+    { _id: 'VBS' },
+    { $set: { seq: highest } },
+    { upsert: true }
+  );
 }
-
 
 // Atomically reserve the next shared bill number before printing.
 router.post('/reserve-number', async (req, res) => {
