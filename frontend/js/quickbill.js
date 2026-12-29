@@ -206,9 +206,7 @@
 
   /* Build the bill object (rupees, 2 decimals) */
   function reserveBillNo() {
-    var tok = lsGet('vbs_atoken', '');
-    if (!tok) return Promise.reject(new Error('Please log in before printing a bill.'));
-    return fetch(API + '/bills/reserve-number', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } })
+    return fetch(API + '/bills/reserve-number', { method: 'POST' })
       .then(function (r) { if (!r.ok) throw new Error('Could not reserve a bill number from the cloud.'); return r.json(); })
       .then(function (d) { if (!d.success || !d.billNo) throw new Error(d.message || 'Could not reserve a bill number.'); return d.billNo; });
   }
@@ -501,7 +499,6 @@
     if (syncing) return;
     var tok = lsGet('vbs_atoken', '');
     if (!pending()) { updateBadge(); return; }
-    if (!tok) { needLogin = true; updateBadge(); return; }
     syncing = true;
     function done() { syncing = false; updateBadge(); }
     function authFail() { lsDel('vbs_atoken'); needLogin = true; throw new Error('auth'); }
@@ -532,7 +529,7 @@
     var n = pending(), b = $('sync');
     if (!n) { b.style.display = 'none'; return; }
     b.style.display = 'inline-block';
-    b.textContent = needLogin ? '⚠ Login to save ' + n : '☁ ' + n + ' waiting';
+    b.textContent = '☁ ' + n + ' waiting';
   }
 
   /* ============================================================
@@ -800,7 +797,7 @@
       }
       bleConnect(true).then(function () { toast('Printer connected'); }).catch(printError);
     };
-    $('sync').onclick = function () { if (needLogin || !lsGet('vbs_atoken', '')) openModal('lg'); else sync(); };
+    $('sync').onclick = function () { sync(); };
     $('recentBtn').onclick = openRecent;
     $('setBtn').onclick = openSettings;
     $('rcList').addEventListener('click', function (e) {
@@ -830,7 +827,7 @@
 
     keepAwake(); restorePrinter();
     loadProducts();
-    if (!lsGet('vbs_atoken', '')) { needLogin = true; openModal('lg'); } else { sync(); }
+    sync();
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
